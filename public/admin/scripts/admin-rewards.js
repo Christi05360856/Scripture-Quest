@@ -160,11 +160,149 @@ export async function resetRewardsConfig() {
   });
 }
 
+// ── WEEKLY WINNERS CREDITING ──────────────────
+
+const WEEKLY_XP_PRIZES = [5000, 2500, 1000];
+const WEEKLY_MEDALS    = ['🥇', '🥈', '🥉'];
+
+function _getPrevWeekId() {
+  const current = getWeekId(); // e.g. "2026-W33"
+  const [yearStr, weekStr] = current.split('-W');
+  let year = parseInt(yearStr, 10);
+  let week = parseInt(weekStr, 10) - 1;
+  if (week < 1) { year -= 1; week = 52; }
+  return `${year}-W${String(week).padStart(2, '0')}`;
+}
+
+export async function loadWeeklyWinnersPanel() {
+  const container = document.getElementById('weekly-winners-panel');
+  if (!container) return;
+
+  const weekId = _getPrevWeekId();
+  container.innerHTML = `<div class="card"><div class="card-body" style="text-align:center;padding:24px;color:var(--text-3)"><i class="fas fa-spinner fa-spin"></i> Loading last week's winners…</div></div>`;
+
+  try {
+    const [entriesSnap, alreadyDoneSnap] = await Promise.all([
+      getDocs(query(collection(db, 'leaderboardWeekly', weekId, 'entries'), orderBy('points', 'desc'), limit(3))),
+      getDoc(doc(db, 'weeklyWinners', weekId))
+    ]);
+
+    const top3 = [];
+    entriesSnap.forEach(d => top3.push({ uid: d.id, ...d.data() }));
+
+    const alreadyCredited = alreadyDoneSnap.exists() && alreadyDoneSnap.data()?.rewardsSent;
+    _renderWeeklyWinnersPanel(weekId, top3, alreadyCredited, alreadyDoneSnap.exists() ? alreadyDoneSnap.data() : null);
+  } catch (e) {
+    container.innerHTML = `<div class="card"><div class="card-body" style="color:var(--red)">Failed to load: ${esc(e.message)}</div></div>`;
+  }
+}
+
+function _renderWeeklyWinnersPanel(weekId, top3, alreadyCredited, existingRecord) {
+  const container = document.getElementById('weekly-winners-panel');
+  if (!container) return;
+
+  if (!top3.length) {
+    container.innerHTML = `
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-header"><div class="card-title">🏆 Weekly Winners — ${esc(weekId)}</div></div>
+        <div class="card-body"><div class="empty-state"><i class="fas fa-trophy"></i>No entries found for this week</div></div>
+      </div>`;
+    return;
+  }
+
+  const rows = top3.map((w, i) => `
+    <div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)">
+      <div style="font-size:24px">${WEEKLY_MEDALS[i]}</div>
+      <div style="flex:1">
+        <div style="font-weight:700;color:var(--text)">${esc(w.displayName || 'Anonymous')}</div>
+        <div style="font-size:12px;color:var(--text-3)">${(w.points || 0).toLocaleString()} points this week</div>
+      </div>
+      <div style="font-weight:900;color:var(--amber)">+${WEEKLY_XP_PRIZES[i].toLocaleString()} XP</div>
+    </div>`).join('');
+
+  const statusNote = alreadyCredited
+    ? `<div class="alert alert-info" style="margin-bottom:16px"><i class="fas fa-check-circle"></i> Already credited on ${fmtDate(existingRecord?.creditedAt)}. Crediting again will award XP a second time.</div>`
+    : '';
+
+  container.innerHTML = `
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-header">
+        <div>
+          <div class="card-title">🏆 Weekly Winners — ${esc(weekId)}</div>
+          <div class="card-sub">Credit last week's top 3 straight to their XP — one tap, no manual Firestore editing</div>
+        </div>
+        ${alreadyCredited ? '<span class="badge badge-green">Already Credited</span>' : '<span class="badge badge-amber">Not Yet Credited</span>'}
+      </div>
+      <div class="card-body">
+        ${statusNote}
+        ${rows}
+        <div style="margin-top:16px;text-align:right">
+          <button class="btn ${alreadyCredited ? 'btn-ghost' : 'btn-primary'}" id="credit-weekly-winners-btn">
+            <i class="fas fa-coins"></i> ${alreadyCredited ? 'Credit Again' : 'Credit Rewards'}
+          </button>
+        </div>
+      </div>
+    </div>`;
+
+  document.getElementById('credit-weekly-winners-btn')?.addEventListener('click', () => _confirmCreditWinners(weekId, top3));
+}
+
+function _confirmCreditWinners(weekId, top3) {
+  const names = top3.map((w, i) => `${WEEKLY_MEDALS[i]} ${w.displayName || 'Anonymous'} (+${WEEKLY_XP_PRIZES[i].toLocaleString()} XP)`).join('\n');
+  showConfirm('🏆', 'Credit Weekly Rewards?', `This will award:\n${names}\n\nContinue?`, () => _creditWeeklyWinners(weekId, top3));
+}
+
+async function _creditWeeklyWinners(weekId, top3) {
+  const btn = document.getElementById('credit-weekly-winners-btn');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Crediting…'; }
+
+  try {
+    for (let i = 0; i < top3.length; i++) {
+      const winner  = top3[i];
+      const xpAward = WEEKLY_XP_PRIZES[i];
+
+      await setDoc(doc(db, 'userStats', winner.uid), {
+        totalXp: increment(xpAward)
+      }, { merge: true });
+
+      await setDoc(doc(db, 'rewardClaims', `${weekId}_rank${i + 1}_${winner.uid}`), {
+        userId: winner.uid,
+        displayName: winner.displayName || 'Anonymous',
+        type: 'weekly',
+        rank: i + 1,
+        rewardType: `${xpAward.toLocaleString()} XP`,
+        xpAwarded: xpAward,
+        weekId,
+        status: 'admin_credited',
+        createdAt: serverTimestamp(),
+        creditedBy: currentAdmin?.uid || 'admin'
+      });
+    }
+
+    await setDoc(doc(db, 'weeklyWinners', weekId), {
+      firstPlace: top3[0] || null,
+      secondPlace: top3[1] || null,
+      thirdPlace: top3[2] || null,
+      rewardType: 'xp',
+      rewardsSent: true,
+      creditedAt: serverTimestamp(),
+      creditedBy: currentAdmin?.uid || 'admin'
+    }, { merge: true });
+
+    toast('Weekly rewards credited! 🎉', 'ok');
+    loadWeeklyWinnersPanel();
+  } catch (e) {
+    toast('Failed to credit rewards: ' + e.message, 'err');
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-coins"></i> Credit Rewards'; }
+  }
+}
+
 // ── CLAIMS TABLE (existing) ───────────────────
 
 export async function loadRewards() {
-  // Load config first, then claims
+  // Load config first, then winners panel, then claims
   await loadRewardsConfig();
+  await loadWeeklyWinnersPanel();
 
   const tbody = document.getElementById('rewards-tbody');
   if (!tbody) return;
