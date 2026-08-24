@@ -3,9 +3,9 @@
 // CORRECTED — matches HTML IDs and CSS vars
 // ADDED: Rewards Configuration Panel (toggle on/off)
 // =====================================
-import { db, currentAdmin, fmtDate, esc, toast, showConfirm }
+import { db, currentAdmin, fmtDate, esc, toast, showConfirm, getWeekId }
   from './admin-core.js';
-import { collection, doc, query, orderBy, getDocs, getDoc, updateDoc, setDoc, serverTimestamp }
+import { collection, doc, query, orderBy, limit, getDocs, getDoc, updateDoc, setDoc, increment, serverTimestamp }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
 let _rewards = [];
