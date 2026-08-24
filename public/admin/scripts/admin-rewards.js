@@ -166,12 +166,12 @@ const WEEKLY_XP_PRIZES = [5000, 2500, 1000];
 const WEEKLY_MEDALS    = ['🥇', '🥈', '🥉'];
 
 function _getPrevWeekId() {
-  const current = getWeekId(); // e.g. "2026-W33"
+  const current = getWeekId(); // e.g. "2026-W33" (no zero-padding — matches getWeekId's own format)
   const [yearStr, weekStr] = current.split('-W');
   let year = parseInt(yearStr, 10);
   let week = parseInt(weekStr, 10) - 1;
   if (week < 1) { year -= 1; week = 52; }
-  return `${year}-W${String(week).padStart(2, '0')}`;
+  return `${year}-W${week}`;
 }
 
 export async function loadWeeklyWinnersPanel() {
