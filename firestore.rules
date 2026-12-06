@@ -27,6 +27,24 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowed);
     }
 
+    function isCreatorMatchUpdate() {
+      let allowed = ['creatorScore','creatorPct','creatorDone',
+                     'creatorDoneAt','creatorAnswers','status','messages'];
+      return resource.data.creatorId == request.auth.uid &&
+             request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowed);
+    }
+
+    function isOpponentMatchUpdate() {
+      let allowed = ['opponentId','opponentName','opponentScore',
+                     'opponentPct','opponentDone','opponentDoneAt',
+                     'opponentAnswers','status','messages'];
+      let canAct = resource.data.opponentId == request.auth.uid ||
+                   (resource.data.status == 'waiting' &&
+                    (!('opponentId' in resource.data) || resource.data.opponentId == null || resource.data.opponentId == request.auth.uid));
+      return canAct &&
+             request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowed);
+    }
+
     // ── CONFIG (Rewards toggle + other platform settings) ──
     match /config/{docId} {
       allow read: if true;
@@ -43,9 +61,9 @@ service cloud.firestore {
 
     // ── USER STATS ──
     match /userStats/{uid} {
-  allow read:  if isOwner(uid) || isAdmin();
-  allow write: if isAdmin();          // ← changed
-}
+      allow read:  if isOwner(uid) || isAdmin();
+      allow write: if isAdmin();
+    }
 
     // ── USER ACHIEVEMENTS ──
     match /userAchievements/{uid} {
@@ -55,15 +73,15 @@ service cloud.firestore {
 
     // ── USER DAILY STATE ──
     match /userDailyState/{uid} {
-  allow read:  if isOwner(uid) || isAdmin();
-  allow write: if isAdmin();          // ← changed
-}
+      allow read:  if isOwner(uid) || isAdmin();
+      allow write: if isAdmin();
+    }
 
     // ── USER PROGRESS (Learning Path — NEW v5) ──
     match /userProgress/{uid} {
-  allow read:  if isOwner(uid) || isAdmin();
-  allow write: if isAdmin();          // ← changed
-}
+      allow read:  if isOwner(uid) || isAdmin();
+      allow write: if isAdmin();
+    }
 
     // ── QUIZ SESSIONS ──
     match /quizSessions/{sessionId} {
@@ -89,10 +107,10 @@ service cloud.firestore {
       allow write: if isAdmin();
 
       match /entries/{uid} {
-  allow read:   if true;
-  allow write:  if isAdmin();         // ← changed from isAuth() || isAdmin()
-  allow delete: if isAdmin();
-}
+        allow read:   if true;
+        allow write:  if isAdmin();
+        allow delete: if isAdmin();
+      }
     }
 
     // ── WEEKLY WINNERS ──
@@ -181,15 +199,15 @@ service cloud.firestore {
     match /matches/{matchId} {
       allow read: if isAuth() || isAdmin();
 
-      allow create: if isAuth() && request.resource.data.creatorId == request.auth.uid;
+      allow create: if isAuth() &&
+        request.resource.data.creatorId == request.auth.uid &&
+        !('winnerId' in request.resource.data) &&
+        !('completedAt' in request.resource.data);
 
       allow update: if isAdmin() || (
-        isAuth() && (
-          resource.data.creatorId  == request.auth.uid ||
-          resource.data.opponentId == request.auth.uid ||
-          resource.data.status     == 'waiting'        ||
-          resource.data.status     == 'pending'
-        )
+        isAuth() &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['winnerId', 'completedAt', 'creatorId']) &&
+        (isCreatorMatchUpdate() || isOpponentMatchUpdate())
       );
 
       allow delete: if isAdmin();
@@ -204,7 +222,9 @@ service cloud.firestore {
     // ── INCOMING CHALLENGES ──
     match /incomingChallenges/{targetUid} {
       allow read, delete: if isOwner(targetUid);
-      allow write:        if isAuth();
+      allow create, update: if isAuth() &&
+        request.auth.uid != targetUid &&
+        request.resource.data.challengerId == request.auth.uid;
     }
 
     // ── DEFAULT DENY ──
