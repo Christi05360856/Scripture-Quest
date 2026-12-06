@@ -1,12 +1,16 @@
-import * as admin from 'firebase-admin';
-if (!admin.apps.length) { admin.initializeApp(); }
+export { createQuizSession }          from './quiz/createSession';
+export { submitQuizSession }          from './quiz/submitSession';
+export { processRewardClaim }         from './rewards/processRewardClaim';
+export { archiveWeeklyLeaderboard }   from './leaderboard/archiveWeeklyLeaderboard';
+export {
+  checkLeaderboardOvertakes,
+  sendStreakReminders,
+  sendStreakRemindersEvening,
+  sendChallengeNotifications,
+  sendBattleNotifications
+} from './notifications/scheduler';
 
-export { createQuizSession }           from './quiz/createSession';
-export { submitQuizSession }           from './quiz/submitSession';
-export { processRewardClaim }          from './rewards/processRewardClaim';
-export { archiveWeeklyLeaderboard }    from './leaderboard/archiveWeeklyLeaderboard';
-export { sendDailyReminders }          from './notifications/scheduler';
-
-// ── Battle functions ──
-export { sendChallengeNotification }   from './battle/sendChallengeNotification';
-export { onMatchUpdate }               from './battle/onMatchUpdate';
+// — Battle functions —
+export { sendChallengeNotification }  from './battle/sendChallengeNotification';
+export { onMatchUpdate }              from './battle/onMatchUpdate';
+export { completeBattle }             from './battle/completeBattle';

@@ -17,8 +17,6 @@ export const onMatchUpdate = functions.firestore
     if (!after.creatorDone || !after.opponentDone) return;
 
     // Safety check: ensure both scores exist
-    const creatorScore = after.creatorScore ?? 0;
-    const opponentScore = after.opponentScore ?? 0;
     const creatorPct = after.creatorPct ?? 0;
     const opponentPct = after.opponentPct ?? 0;
 

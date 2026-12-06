@@ -1,13 +1,13 @@
 import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
-import { getCurrentWeekId, log, logError } from '../utils/helpers';
+import { getCurrentWeekId, log } from '../utils/helpers';
  
 const db = admin.firestore();
  
 export const processRewardClaim = functions.https.onCall(async (data, context) => {
   if (!context.auth) throw new functions.https.HttpsError('unauthenticated', 'Login required.');
   const uid = context.auth.uid;
-  const { type, threshold, rewardType } = data;
+  const { threshold, rewardType } = data;
  
   const statsSnap = await db.collection('userStats').doc(uid).get();
   if (!statsSnap.exists) throw new functions.https.HttpsError('not-found', 'Stats not found.');

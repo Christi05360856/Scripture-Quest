@@ -1,7 +1,7 @@
 import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
 import {
-  getCurrentWeekId, getTodayDateString, getTodayBoundaries,
+  getCurrentWeekId, getTodayDateString,
   calculateXp, calculateLevel, calculateStreak, calculateScore,
   isSuspiciousSubmission, safeCommit, log, logError
 } from '../utils/helpers';

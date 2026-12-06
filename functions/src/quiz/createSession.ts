@@ -10,6 +10,8 @@ import * as admin from 'firebase-admin';
 import { getCurrentWeekId, getTodayBoundaries, log, logError } from '../utils/helpers';
 
 const db = admin.firestore();
+interface QuestionDoc { id: string; question?: string; options?: string[]; category?: string; difficulty?: string; verseReference?: string; isActive?: boolean; }
+
 const TOTAL_QUESTIONS   = 15;
 const MAX_DAILY_QUIZZES = 2;
 const SESSION_TTL_SECS  = 390; // 6.5 min
@@ -100,7 +102,7 @@ export const createQuizSession = functions.https.onCall(async (_data, context) =
 
 async function selectQuestions(history: string[], count: number) {
   const snap = await db.collection('questions').where('isActive', '==', true).get();
-  let pool = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  let pool: QuestionDoc[] = snap.docs.map(d => ({ id: d.id, ...(d.data() as Omit<QuestionDoc, 'id'>) }));
   const recent = new Set(history);
   let filtered = pool.filter(q => !recent.has(q.id));
   if (filtered.length < count) filtered = pool;
@@ -108,11 +110,11 @@ async function selectQuestions(history: string[], count: number) {
 }
 
 async function fetchQuestionsById(ids: string[]) {
-  const results: any[] = [];
+  const results: QuestionDoc[] = [];
   for (let i = 0; i < ids.length; i += 30) {
     const snap = await db.collection('questions')
       .where(admin.firestore.FieldPath.documentId(), 'in', ids.slice(i, i + 30)).get();
-    snap.forEach(d => results.push({ id: d.id, ...d.data() }));
+    snap.forEach(d => results.push({ id: d.id, ...(d.data() as Omit<QuestionDoc, 'id'>) }));
   }
   return results.map(q => ({
     id: q.id, question: q.question, options: q.options,
