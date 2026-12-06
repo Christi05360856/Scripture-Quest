@@ -1,22 +1,5 @@
-// ============================================
-// SCRIPTUREQUEST V4 — completeBattle
-// Called by each player after submitting answers.
-// Server-side atomic completion — no client-side
-// transaction needed, no race condition possible.
-//
-// Flow:
-//   1. Client writes own score to match doc
-//   2. Client calls completeBattle(matchId)
-//   3. This function reads the match inside a
-//      Firestore transaction
-//   4. If both scores present → calculates winner,
-//      writes status:'completed'
-//   5. Both clients' onSnapshot listeners fire
-//      and navigate to battle-result screen
-// ============================================
-
 import * as functions from 'firebase-functions';
-import * as admin      from 'firebase-admin';
+import * as admin from 'firebase-admin';
 import { log, logError } from '../utils/helpers';
 
 const db = admin.firestore();
@@ -45,57 +28,55 @@ export const completeBattle = functions.https.onCall(async (data, context) => {
 
       const match = snap.data()!;
 
-      // Already completed — return result without writing
       if (match.status === 'completed') {
         return { alreadyCompleted: true, winnerId: match.winnerId };
       }
 
-      // Not active yet (still waiting for opponent to join)
       if (match.status === 'waiting') {
         return { waiting: true };
       }
 
-      const creatorScore  = match.creatorScore;
-      const opponentScore = match.opponentScore;
-
-      // Both scores must be present (not null/undefined)
-      const creatorDone  = creatorScore  !== null && creatorScore  !== undefined;
-      const opponentDone = opponentScore !== null && opponentScore !== undefined;
-
-      if (!creatorDone || !opponentDone) {
-        // One player hasn't submitted yet — nothing to do
+      if (!match.creatorDone || !match.opponentDone) {
         return { bothDone: false };
       }
 
-      // Both submitted — calculate winner
+      const creatorPct = typeof match.creatorPct === 'number' ? match.creatorPct : null;
+      const opponentPct = typeof match.opponentPct === 'number' ? match.opponentPct : null;
+      const creatorScore = typeof match.creatorScore === 'number' ? match.creatorScore : 0;
+      const opponentScore = typeof match.opponentScore === 'number' ? match.opponentScore : 0;
+
+      const usePct = creatorPct !== null && opponentPct !== null;
+      const leftVal = usePct ? creatorPct : creatorScore;
+      const rightVal = usePct ? opponentPct : opponentScore;
+
       let winnerId: string;
       let winnerName: string | null = null;
 
-      if (creatorScore > opponentScore) {
-        winnerId   = match.creatorId;
-        winnerName = match.creatorName;
-      } else if (opponentScore > creatorScore) {
-        winnerId   = match.opponentId;
-        winnerName = match.opponentName;
+      if (leftVal > rightVal) {
+        winnerId = match.creatorId;
+        winnerName = match.creatorName ?? null;
+      } else if (rightVal > leftVal) {
+        winnerId = match.opponentId;
+        winnerName = match.opponentName ?? null;
       } else {
         winnerId = 'draw';
       }
 
       const resultText = winnerId === 'draw'
         ? "🤝 It's a draw! Well played by both!"
-        : `🏆 ${winnerName} wins the battle!`;
+        : `🏆 ${winnerName || winnerId} wins the battle!`;
 
-      const existingMessages = match.messages || [];
+      const existingMessages = Array.isArray(match.messages) ? match.messages : [];
 
       tx.update(matchRef, {
-        status:      'completed',
+        status: 'completed',
         winnerId,
         completedAt: admin.firestore.FieldValue.serverTimestamp(),
         messages: [
           ...existingMessages,
           {
-            type:      'result',
-            text:      resultText,
+            type: 'result',
+            text: resultText,
             timestamp: Date.now()
           }
         ]
@@ -106,7 +87,6 @@ export const completeBattle = functions.https.onCall(async (data, context) => {
     });
 
     return result;
-
   } catch (err: any) {
     if (err instanceof functions.https.HttpsError) throw err;
     logError('completeBattle', 'Unexpected error', err);
