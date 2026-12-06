@@ -43,9 +43,9 @@ service cloud.firestore {
 
     // ── USER STATS ──
     match /userStats/{uid} {
-      allow read:  if isOwner(uid) || isAdmin();
-      allow write: if isOwner(uid) || isAdmin();
-    }
+  allow read:  if isOwner(uid) || isAdmin();
+  allow write: if isAdmin();          // ← changed
+}
 
     // ── USER ACHIEVEMENTS ──
     match /userAchievements/{uid} {
@@ -55,15 +55,15 @@ service cloud.firestore {
 
     // ── USER DAILY STATE ──
     match /userDailyState/{uid} {
-      allow read:  if isOwner(uid) || isAdmin();
-      allow write: if isOwner(uid) || isAdmin();
-    }
+  allow read:  if isOwner(uid) || isAdmin();
+  allow write: if isAdmin();          // ← changed
+}
 
     // ── USER PROGRESS (Learning Path — NEW v5) ──
     match /userProgress/{uid} {
-      allow read:  if isOwner(uid) || isAdmin();
-      allow write: if isOwner(uid) || isAdmin();
-    }
+  allow read:  if isOwner(uid) || isAdmin();
+  allow write: if isAdmin();          // ← changed
+}
 
     // ── QUIZ SESSIONS ──
     match /quizSessions/{sessionId} {
@@ -89,10 +89,10 @@ service cloud.firestore {
       allow write: if isAdmin();
 
       match /entries/{uid} {
-        allow read:   if true;
-        allow write:  if isAuth() || isAdmin();
-        allow delete: if isAdmin();
-      }
+  allow read:   if true;
+  allow write:  if isAdmin();         // ← changed from isAuth() || isAdmin()
+  allow delete: if isAdmin();
+}
     }
 
     // ── WEEKLY WINNERS ──
