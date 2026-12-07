@@ -1,3 +1,17 @@
+import { initPhaseAShell, syncPhaseAShellState } from './shell.js';
+document.addEventListener("DOMContentLoaded", () => {
+  initPhaseAShell({ navigate: typeof window.showScreen === "function" ? window.showScreen : undefined });
+  if (typeof window.showScreen === "function" && !window.__sqV2Wrapped) {
+    const prev = window.showScreen;
+    window.showScreen = function(name, params) {
+      const clean = (name === "path" || name === "journey") ? "learn" : name;
+      const res = prev.call(this, clean, params);
+      syncPhaseAShellState(clean);
+      return res;
+    };
+    window.__sqV2Wrapped = true;
+  }
+});
 // ==================================================
 // app.js — Bible Battle
 // Clean rewrite: corrected auth flow + configurable rewards
