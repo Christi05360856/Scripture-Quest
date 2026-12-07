@@ -1,4 +1,5 @@
 import { initPhaseAShell, syncPhaseAShellState } from './shell.js';
+import { renderHomeDashboard } from './home-v2.js';
 document.addEventListener("DOMContentLoaded", () => {
   initPhaseAShell({ navigate: typeof window.showScreen === "function" ? window.showScreen : undefined });
   if (typeof window.showScreen === "function" && !window.__sqV2Wrapped) {
@@ -7,6 +8,10 @@ document.addEventListener("DOMContentLoaded", () => {
       const clean = (name === "path" || name === "journey") ? "learn" : name;
       const res = prev.call(this, clean, params);
       syncPhaseAShellState(clean);
+      if (clean === "home") {
+        const homeHost = document.querySelector("[data-screen=\"home\"], #screen-home, #sq-home-v2-mount");
+        if (homeHost) renderHomeDashboard(homeHost, { navigate: window.showScreen });
+      }
       return res;
     };
     window.__sqV2Wrapped = true;
