@@ -1,7 +1,9 @@
+import { routeV2Screen } from './router-v2.js';
 import { initPhaseAShell, syncPhaseAShellState } from './shell.js';
 import { renderHomeDashboard } from './home-v2.js';
 document.addEventListener("DOMContentLoaded", () => {
-  initPhaseAShell({ navigate: typeof window.showScreen === "function" ? window.showScreen : undefined });
+  initPhaseAShell({ navigate: routeV2Screen });
+  routeV2Screen("home");
   if (typeof window.showScreen === "function" && !window.__sqV2Wrapped) {
     const prev = window.showScreen;
     window.showScreen = function(name, params) {
