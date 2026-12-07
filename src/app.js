@@ -4,6 +4,7 @@ import { renderHomeDashboard } from './home-v2.js';
 document.addEventListener("DOMContentLoaded", () => {
   initPhaseAShell({ navigate: routeV2Screen });
   routeV2Screen("home");
+  document.getElementById("screen-loading")?.classList.add("hidden", "sq-hidden");
   if (typeof window.showScreen === "function" && !window.__sqV2Wrapped) {
     const prev = window.showScreen;
     window.showScreen = function(name, params) {
@@ -2426,4 +2427,11 @@ window.SQ = {
   cancelMatchById,
   openDailyChallenge,
   closeDailyModal
+};
+
+window.sqSignOut = async () => {
+  try {
+    if (typeof logout === "function") await logout();
+  } catch (_) {}
+  window.dispatchEvent(new CustomEvent("sq-auth-changed", { detail: { user: null } }));
 };
