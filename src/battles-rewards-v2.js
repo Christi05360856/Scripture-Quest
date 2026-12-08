@@ -1,5 +1,3 @@
-import { renderMascot } from './mascot.js';
-
 const LEADERBOARD = [
   { uid: 'u1', name: 'Daniel Park', handle: '@daniel_p', xp: 2480, rank: 1, online: true },
   { uid: 'u5', name: 'Miriam Joy', handle: '@miriam_j', xp: 2140, rank: 2, online: true },
@@ -48,46 +46,66 @@ const BATTLE_HISTORY = [
 ];
 
 const BADGES = [
-  { id: 'bg1', name: '7-day streak', tier: 'Bronze', earned: true, icon: '🔥', category: 'streak',
+  {
+    id: 'bg1', name: '7-day streak', tier: 'Bronze', earned: true, icon: '🔥', category: 'streak',
     desc: 'Complete a Bible reading or quiz on 7 consecutive days. Small steps become a lasting habit.',
     how: 'Read or complete a quiz for 7 days in a row.',
-    progress: 7, total: 7, earnedOn: 'December 6, 2026', next: '14-day streak · Gold' },
-  { id: 'bg2', name: 'Week Warrior', tier: 'Silver', earned: true, icon: '🏆', category: 'streak',
+    progress: 7, total: 7, earnedOn: 'December 6, 2026', next: '14-day streak · Gold'
+  },
+  {
+    id: 'bg2', name: 'Week Warrior', tier: 'Silver', earned: true, icon: '🏆', category: 'streak',
     desc: 'Showed up every day for a full week.',
     how: 'Maintain a 7-day streak.',
-    progress: 7, total: 7, earnedOn: 'December 6, 2026' },
-  { id: 'bg3', name: 'First quiz', tier: 'Bronze', earned: true, icon: '⚡', category: 'quiz',
+    progress: 7, total: 7, earnedOn: 'December 6, 2026'
+  },
+  {
+    id: 'bg3', name: 'First quiz', tier: 'Bronze', earned: true, icon: '⚡', category: 'quiz',
     desc: 'Completed your first Daily Quiz.',
     how: 'Finish one Daily Quiz.',
-    progress: 1, total: 1, earnedOn: 'November 28, 2026' },
-  { id: 'bg4', name: 'Mark explorer', tier: 'Bronze', earned: true, icon: '📖', category: 'reading',
+    progress: 1, total: 1, earnedOn: 'November 28, 2026'
+  },
+  {
+    id: 'bg4', name: 'Mark explorer', tier: 'Bronze', earned: true, icon: '📖', category: 'reading',
     desc: 'Started and stayed with the Gospel of Mark.',
     how: 'Choose Mark as your monthly book and complete Day 1.',
-    progress: 4, total: 16, earnedOn: 'December 1, 2026' },
-  { id: 'bg5', name: '80% Scholar', tier: 'Silver', earned: false, icon: '🎯', category: 'quiz',
+    progress: 4, total: 16, earnedOn: 'December 1, 2026'
+  },
+  {
+    id: 'bg5', name: '80% Scholar', tier: 'Silver', earned: false, icon: '🎯', category: 'quiz',
     desc: 'Pass a chapter check at 80% or higher.',
     how: 'Score 80%+ on any chapter assessment.',
-    progress: 70, total: 80 },
-  { id: 'bg6', name: '14-day streak', tier: 'Gold', earned: false, icon: '🌟', category: 'streak',
+    progress: 70, total: 80
+  },
+  {
+    id: 'bg6', name: '14-day streak', tier: 'Gold', earned: false, icon: '🌟', category: 'streak',
     desc: 'Two full weeks of showing up in the Word.',
     how: 'Maintain a 14-day reading or quiz streak.',
-    progress: 7, total: 14 },
-  { id: 'bg7', name: 'Good Friend', tier: 'Bronze', earned: true, icon: '🤝', category: 'social',
+    progress: 7, total: 14
+  },
+  {
+    id: 'bg7', name: 'Good Friend', tier: 'Bronze', earned: true, icon: '🤝', category: 'social',
     desc: 'Added your first friend on ScriptureQuest.',
     how: 'Send or accept one friend request.',
-    progress: 1, total: 1, earnedOn: 'December 2, 2026' },
-  { id: 'bg8', name: 'Early bird', tier: 'Bronze', earned: false, icon: '🌅', category: 'habit',
+    progress: 1, total: 1, earnedOn: 'December 2, 2026'
+  },
+  {
+    id: 'bg8', name: 'Early bird', tier: 'Bronze', earned: false, icon: '🌅', category: 'habit',
     desc: 'Complete a reading before 8 AM five times.',
     how: 'Finish a chapter before 8:00 five times.',
-    progress: 2, total: 5 },
-  { id: 'bg9', name: 'Perfect ten', tier: 'Gold', earned: false, icon: '💯', category: 'quiz',
+    progress: 2, total: 5
+  },
+  {
+    id: 'bg9', name: 'Perfect ten', tier: 'Gold', earned: false, icon: '💯', category: 'quiz',
     desc: 'Score 10/10 on a Daily Quiz.',
     how: 'Get every question right in one quiz.',
-    progress: 0, total: 1 },
-  { id: 'bg10', name: 'Gospel guide', tier: 'Silver', earned: false, icon: '🗺️', category: 'reading',
+    progress: 0, total: 1
+  },
+  {
+    id: 'bg10', name: 'Gospel guide', tier: 'Silver', earned: false, icon: '🗺️', category: 'reading',
     desc: 'Finish an entire Gospel book.',
     how: 'Complete all chapters of Matthew, Mark, Luke or John.',
-    progress: 4, total: 16 }
+    progress: 4, total: 16
+  }
 ];
 
 export function renderBattlesAndRewards(container, {
@@ -102,7 +120,7 @@ export function renderBattlesAndRewards(container, {
     filter: 'ALL',
     selectedMatchId: null,
     selectedBadgeId: null,
-    badgeFilter: 'All' // All | Earned | In progress | Locked
+    badgeFilter: 'All'
   };
 
   function paint() {
@@ -171,10 +189,6 @@ export function renderBattlesAndRewards(container, {
               </div>
             </div>
           ` : ''}
-
-          ${b.earned ? `
-            <button type="button" class="sq-btn-primary" style="width:100%;margin-top:8px;">Share achievement</button>
-          ` : ''}
         </div>
       `;
 
@@ -199,14 +213,13 @@ export function renderBattlesAndRewards(container, {
       container.innerHTML = `
         <div class="sq-animate-in">
           <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px;">
-            ${typeof onBack === 'function' ? `<button type="button" id="sq-br-back" class="sq-btn-ghost">←</button>` : ''}
+            ${typeof onBack === 'function' ? `<button type="button" id="sq-br-back" class="sq-btn-ghost">← Back</button>` : ''}
             <h2 style="margin:0;font-size:1.3rem;letter-spacing:-0.02em;">Your badges</h2>
           </div>
           <p class="sq-muted" style="margin:0 0 14px;">
             ${earned.length} / ${BADGES.length} earned · Little milestones. A meaningful study.
           </p>
 
-          <!-- Progress summary -->
           <div class="sq-card" style="display:flex;gap:12px;align-items:center;padding:16px;">
             <div style="
               width:52px;height:52px;border-radius:14px;
@@ -225,7 +238,6 @@ export function renderBattlesAndRewards(container, {
             </div>
           </div>
 
-          <!-- Filter chips -->
           <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin:12px 0;">
             ${['All', 'Earned', 'In progress', 'Locked'].map((f) => `
               <button type="button" class="sq-btn-secondary sq-badge-filter ${state.badgeFilter === f ? 'is-active' : ''}"
@@ -235,7 +247,6 @@ export function renderBattlesAndRewards(container, {
             `).join('')}
           </div>
 
-          <!-- Badge grid -->
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;">
             ${list.map((b) => `
               <button type="button" class="sq-badge-card" data-bid="${b.id}" style="
@@ -298,11 +309,10 @@ export function renderBattlesAndRewards(container, {
       container.innerHTML = `
         <div class="sq-animate-in">
           <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
-            ${typeof onBack === 'function' ? `<button type="button" id="sq-br-back" class="sq-btn-ghost">←</button>` : ''}
+            ${typeof onBack === 'function' ? `<button type="button" id="sq-br-back" class="sq-btn-ghost">← Back</button>` : ''}
             <h2 style="margin:0;font-size:1.3rem;">Battles</h2>
           </div>
 
-          <!-- Record summary -->
           <div class="sq-card" style="display:flex;align-items:center;gap:18px;padding:18px;">
             <div style="
               width:72px;height:72px;border-radius:50%;
@@ -332,7 +342,6 @@ export function renderBattlesAndRewards(container, {
             </div>
           </div>
 
-          <!-- Filter -->
           <div style="display:flex;gap:8px;margin:12px 0;">
             ${['ALL', 'WIN', 'LOSS', 'DRAW'].map((f) => `
               <button type="button" class="sq-btn-secondary sq-bfilter ${state.filter === f ? 'is-active' : ''}"
@@ -342,7 +351,6 @@ export function renderBattlesAndRewards(container, {
             `).join('')}
           </div>
 
-          <!-- History list -->
           <div class="sq-card" style="padding:0;overflow:hidden;">
             ${filtered.map((m, i) => `
               <button type="button" class="sq-review-match-btn" data-mid="${m.id}" style="
@@ -369,7 +377,6 @@ export function renderBattlesAndRewards(container, {
             `).join('') || `<div style="padding:24px;text-align:center;" class="sq-muted">No matches in this filter.</div>`}
           </div>
 
-          <!-- Match detail sheet -->
           ${selected ? `
             <div class="sq-card" style="margin-top:14px;">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
@@ -389,9 +396,6 @@ export function renderBattlesAndRewards(container, {
                   <span style="color:${q.them ? 'var(--sq-emerald)' : '#F43F5E'};">${q.them ? '✓' : '✗'}</span>
                 </div>
               `).join('')}
-              <button type="button" class="sq-btn-primary" style="width:100%;margin-top:14px;">
-                ⚔️ Challenge again
-              </button>
             </div>
           ` : ''}
         </div>
@@ -424,12 +428,11 @@ export function renderBattlesAndRewards(container, {
     container.innerHTML = `
       <div class="sq-animate-in">
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px;">
-          ${typeof onBack === 'function' ? `<button type="button" id="sq-br-back" class="sq-btn-ghost">←</button>` : ''}
+          ${typeof onBack === 'function' ? `<button type="button" id="sq-br-back" class="sq-btn-ghost">← Back</button>` : ''}
           <h2 style="margin:0;font-size:1.3rem;">Weekly ranks</h2>
         </div>
         <p class="sq-muted" style="margin:0 0 14px;">A little encouragement to keep growing. Ends in 3d 14h.</p>
 
-        <!-- Top 3 -->
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;">
           ${LEADERBOARD.filter((u) => u.rank <= 3).sort((a, b) => a.rank - b.rank).map((u) => `
             <div class="sq-card" style="text-align:center;padding:16px 10px;${u.rank === 1 ? 'border-color:#F59E0B;background:linear-gradient(180deg,#FFFBEB,#FFFFFF);' : ''}">
@@ -446,7 +449,6 @@ export function renderBattlesAndRewards(container, {
           `).join('')}
         </div>
 
-        <!-- Rest of list -->
         <div class="sq-card" style="padding:0;overflow:hidden;">
           ${LEADERBOARD.filter((u) => u.rank > 3).map((u, i, arr) => `
             <div style="
@@ -477,10 +479,6 @@ export function renderBattlesAndRewards(container, {
             </div>
           `).join('')}
         </div>
-
-        <p class="sq-muted" style="text-align:center;font-size:0.8rem;margin-top:14px;">
-          Top 3 earn bonus XP at the end of the week.
-        </p>
       </div>
     `;
 
@@ -492,7 +490,6 @@ export function renderBattlesAndRewards(container, {
         const uid = btn.getAttribute('data-uid');
         const name = btn.getAttribute('data-name');
         if (typeof onChallengeOnlineUser === 'function') onChallengeOnlineUser({ uid, name });
-        else alert(`Challenge sent to ${name} (online only)`);
       });
     });
   }

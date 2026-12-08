@@ -18,11 +18,42 @@ const DISCOVER_LIST = [
   { id: 'd2', name: 'Joon Kim', handle: '@joon_k', requested: true, streak: 4 }
 ];
 
+const FEATURED_BADGE_DETAILS = [
+  {
+    icon: '🏆',
+    title: 'Week Warrior',
+    tier: 'Silver · Earned',
+    desc: 'Showed up every day for a full week of ScriptureQuest.',
+    progress: '7 / 7 days'
+  },
+  {
+    icon: '📖',
+    title: 'Mark Explorer',
+    tier: 'Bronze · Earned',
+    desc: 'Started reading the Gospel of Mark and completed opening chapters.',
+    progress: '4 / 16 chapters'
+  },
+  {
+    icon: '⚡',
+    title: 'First Quiz',
+    tier: 'Bronze · Earned',
+    desc: 'Completed your first Daily Quiz challenge.',
+    progress: 'Completed'
+  },
+  {
+    icon: '🔥',
+    title: '7-Day Streak',
+    tier: 'Bronze · Earned',
+    desc: 'Kept a consistent 7-day reading or quiz habit.',
+    progress: '7 / 7 days'
+  }
+];
+
 export function renderProfileAndFriends(container, {
   onNavigate,
   onOpenSettings,
-  userName = 'Grace Adeyemi',
-  handle = '@grace_reads',
+  userName: initialUserName = 'Grace Adeyemi',
+  handle: initialHandle = '@grace_reads',
   level = 6,
   streak = 7,
   xp = 1240,
@@ -32,6 +63,14 @@ export function renderProfileAndFriends(container, {
 
   const state = {
     subtab: 'profile', // profile | friends
+    profileTab: 'overview', // overview | badges | battles
+    editingProfile: false,
+    draftName: initialUserName,
+    draftHandle: initialHandle,
+    userName: initialUserName,
+    handle: initialHandle,
+    streakSheetOpen: false,
+    activeBadge: null,
     friendsTab: 'friends', // friends | requests | find
     search: '',
     contactModalOpen: false,
@@ -40,107 +79,193 @@ export function renderProfileAndFriends(container, {
     discover: DISCOVER_LIST.map((d) => ({ ...d }))
   };
 
+  function go(target) {
+    if (typeof onNavigate === 'function') onNavigate(target);
+    else if (typeof window.navigate === 'function') window.navigate(target);
+    else if (typeof window.showScreen === 'function') window.showScreen(target);
+  }
+
   function paint() {
     // ========== PROFILE HOME ==========
     if (state.subtab === 'profile') {
       container.innerHTML = `
         <div class="sq-animate-in">
-          <!-- Hero header -->
+          <!-- Clean hero header (#28 — no overlap with stats row) -->
           <div style="
             background:var(--sq-gradient-hero);
             color:#fff;
-            margin:-12px -16px 0;
-            padding:28px 16px 48px;
-            border-radius:0 0 24px 24px;
-            position:relative;
+            border-radius:var(--sq-radius-xl);
+            padding:20px 18px 22px;
+            margin-bottom:12px;
           ">
-            <div style="display:flex;justify-content:flex-end;gap:8px;">
-              <button type="button" id="sq-profile-share" style="background:rgba(255,255,255,0.2);border:0;color:#fff;width:36px;height:36px;border-radius:50%;cursor:pointer;">⤴</button>
-              <button type="button" id="sq-profile-gear-v2" style="background:rgba(255,255,255,0.2);border:0;color:#fff;width:36px;height:36px;border-radius:50%;cursor:pointer;">⚙</button>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <button type="button" id="sq-profile-back-home" style="background:rgba(255,255,255,0.2);border:0;color:#fff;padding:6px 12px;border-radius:999px;font-size:0.8rem;font-weight:600;cursor:pointer;">← Home</button>
+              <div style="display:flex;gap:8px;">
+                <button type="button" id="sq-profile-share" aria-label="Share profile" style="background:rgba(255,255,255,0.2);border:0;color:#fff;width:36px;height:36px;border-radius:50%;cursor:pointer;">⤴</button>
+                <button type="button" id="sq-profile-gear-v2" aria-label="Settings" style="background:rgba(255,255,255,0.2);border:0;color:#fff;width:36px;height:36px;border-radius:50%;cursor:pointer;">⚙</button>
+              </div>
             </div>
-            <div style="display:flex;align-items:center;gap:14px;margin-top:8px;">
+
+            <div style="display:flex;align-items:center;gap:14px;">
               <div style="
-                width:72px;height:72px;border-radius:50%;
+                width:68px;height:68px;border-radius:50%;flex-shrink:0;
                 background:rgba(255,255,255,0.25);
                 border:3px solid rgba(255,255,255,0.5);
                 display:flex;align-items:center;justify-content:center;
-                font-size:1.8rem;font-weight:700;
-              ">${userName.charAt(0)}</div>
-              <div>
-                <h2 style="margin:0;font-size:1.3rem;color:#fff;">${userName}</h2>
-                <p style="margin:2px 0 0;opacity:0.9;font-size:0.88rem;">${handle} · Level ${level} ⭐</p>
-                <button type="button" class="sq-btn-secondary" style="margin-top:8px;padding:6px 12px;font-size:0.78rem;background:rgba(255,255,255,0.2);border-color:rgba(255,255,255,0.3);color:#fff;">
+                font-size:1.7rem;font-weight:700;
+              ">${state.userName.charAt(0).toUpperCase()}</div>
+              <div style="min-width:0;flex:1;">
+                <h2 style="margin:0;font-size:1.25rem;color:#fff;">${state.userName}</h2>
+                <p style="margin:3px 0 0;opacity:0.92;font-size:0.86rem;">${state.handle} · Level ${level} ⭐</p>
+                <button type="button" id="sq-edit-profile-btn" class="sq-btn-secondary" style="margin-top:10px;padding:6px 12px;font-size:0.78rem;background:rgba(255,255,255,0.22);border-color:rgba(255,255,255,0.35);color:#fff;">
                   Edit profile
                 </button>
               </div>
             </div>
           </div>
 
-          <!-- Stats row -->
-          <div class="sq-card" style="margin-top:-28px;display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding:0;overflow:hidden;text-align:center;">
-            <div style="padding:16px 8px;border-right:1px solid var(--sq-border-subtle);">
-              <div style="font-size:1.25rem;font-weight:700;color:#C2410C;">🔥 ${streak}</div>
-              <div class="sq-muted" style="font-size:0.72rem;font-weight:600;letter-spacing:0.04em;">STREAK</div>
+          ${state.editingProfile ? `
+            <div class="sq-card" style="margin-bottom:14px;">
+              <h3 style="margin:0 0 10px;font-size:0.98rem;">Edit profile (#3)</h3>
+              <div class="sq-field">
+                <label style="font-size:0.82rem;font-weight:600;">Display name</label>
+                <input type="text" id="sq-edit-name-input" value="${state.draftName}" />
+              </div>
+              <div class="sq-field">
+                <label style="font-size:0.82rem;font-weight:600;">Handle</label>
+                <input type="text" id="sq-edit-handle-input" value="${state.draftHandle}" />
+              </div>
+              <div style="display:flex;gap:8px;margin-top:12px;">
+                <button type="button" id="sq-save-profile-btn" class="sq-btn-primary" style="flex:1;padding:10px;">Save changes</button>
+                <button type="button" id="sq-cancel-profile-btn" class="sq-btn-secondary" style="padding:10px 14px;">Cancel</button>
+              </div>
             </div>
+          ` : ''}
+
+          <!-- Uncovered Stats row (#28, #29) -->
+          <div class="sq-card" style="display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding:0;overflow:hidden;text-align:center;">
+            <button type="button" id="sq-streak-card-btn" style="padding:16px 8px;border:0;border-right:1px solid var(--sq-border-subtle);background:transparent;cursor:pointer;">
+              <div style="font-size:1.25rem;font-weight:700;color:#C2410C;">🔥 ${streak}</div>
+              <div class="sq-muted" style="font-size:0.72rem;font-weight:700;letter-spacing:0.04em;">STREAK</div>
+            </button>
             <div style="padding:16px 8px;border-right:1px solid var(--sq-border-subtle);">
               <div style="font-size:1.25rem;font-weight:700;color:#4338CA;">⭐ ${xp.toLocaleString()}</div>
-              <div class="sq-muted" style="font-size:0.72rem;font-weight:600;letter-spacing:0.04em;">XP</div>
+              <div class="sq-muted" style="font-size:0.72rem;font-weight:700;letter-spacing:0.04em;">XP</div>
             </div>
             <div style="padding:16px 8px;">
               <div style="font-size:1.25rem;font-weight:700;color:var(--sq-emerald);">◎ ${best}</div>
-              <div class="sq-muted" style="font-size:0.72rem;font-weight:600;letter-spacing:0.04em;">BEST</div>
+              <div class="sq-muted" style="font-size:0.72rem;font-weight:700;letter-spacing:0.04em;">BEST</div>
             </div>
           </div>
+
+          ${state.streakSheetOpen ? `
+            <div class="sq-card" style="background:#FFFBEB;border-color:#FDE68A;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong>🔥 ${streak}-day streak</strong>
+                <button type="button" id="sq-close-streak-sheet" class="sq-btn-ghost" style="font-size:0.82rem;">Close</button>
+              </div>
+              <p class="sq-muted" style="margin:6px 0 10px;font-size:0.84rem;">
+                Complete a daily reading, quiz, or battle each day to keep your streak alive.
+              </p>
+              <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;">
+                ${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, idx) => `
+                  <div style="padding:8px 4px;border-radius:10px;background:${idx < streak ? '#FEF3C7' : '#FFFFFF'};border:1px solid #FDE68A;font-size:0.78rem;font-weight:700;">
+                    <div>${d}</div>
+                    <div style="margin-top:3px;">${idx < streak ? '🔥' : '·'}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
 
           <!-- Sub nav -->
           <div style="display:flex;gap:4px;margin:14px 0;border-bottom:1px solid var(--sq-border-subtle);">
-            ${['Overview', 'Badges', 'Battles'].map((t, i) => `
-              <button type="button" style="
-                flex:1;padding:12px 8px;border:0;background:transparent;cursor:pointer;
-                font-weight:${i === 0 ? '600' : '500'};
-                color:${i === 0 ? 'var(--sq-primary)' : 'var(--sq-text-muted)'};
-                border-bottom:2px solid ${i === 0 ? 'var(--sq-primary)' : 'transparent'};
-                font-size:0.88rem;
-              " data-profile-tab="${t.toLowerCase()}">${t}</button>
-            `).join('')}
+            ${['overview', 'badges', 'battles'].map((tabKey) => {
+              const label = tabKey.charAt(0).toUpperCase() + tabKey.slice(1);
+              const isAct = state.profileTab === tabKey;
+              return `
+                <button type="button" data-profile-tab="${tabKey}" style="
+                  flex:1;padding:12px 8px;border:0;background:transparent;cursor:pointer;
+                  font-weight:${isAct ? '600' : '500'};
+                  color:${isAct ? 'var(--sq-primary)' : 'var(--sq-text-muted)'};
+                  border-bottom:2px solid ${isAct ? 'var(--sq-primary)' : 'transparent'};
+                  font-size:0.88rem;
+                ">${label}</button>
+              `;
+            }).join('')}
           </div>
 
-          <!-- Current book -->
-          <div class="sq-card" style="display:flex;align-items:center;gap:12px;cursor:pointer;" id="sq-profile-book">
-            <div style="font-size:1.4rem;">📖</div>
-            <div style="flex:1;">
-              <div style="font-weight:600;">Mark · Day 4 of 16</div>
-              <div class="sq-progress" style="margin-top:6px;height:4px;">
-                <span style="width:25%"></span>
+          ${state.profileTab === 'badges' ? `
+            <div class="sq-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <strong>Earned & milestone badges</strong>
+                <button type="button" id="sq-open-full-badges" class="sq-btn-ghost" style="font-size:0.82rem;">Full gallery →</button>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
+                ${FEATURED_BADGE_DETAILS.map((b, idx) => `
+                  <button type="button" class="sq-card sq-badge-inspect-btn" data-bidx="${idx}" style="margin:0;padding:12px;text-align:left;cursor:pointer;">
+                    <div style="font-size:1.3rem;">${b.icon}</div>
+                    <div style="font-weight:600;font-size:0.88rem;margin-top:4px;">${b.title}</div>
+                    <div class="sq-muted" style="font-size:0.75rem;">${b.tier}</div>
+                  </button>
+                `).join('')}
               </div>
             </div>
-            <span style="opacity:0.5;">→</span>
-          </div>
+          ` : state.profileTab === 'battles' ? `
+            <div class="sq-card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+              <div>
+                <strong>Quiz Battles</strong>
+                <div class="sq-muted" style="font-size:0.84rem;">View match history, scores, and challenges.</div>
+              </div>
+              <button type="button" id="sq-profile-go-battles" class="sq-btn-primary" style="padding:9px 14px;font-size:0.84rem;">Open Battles</button>
+            </div>
+          ` : `
+            <!-- Current book -->
+            <div class="sq-card" style="display:flex;align-items:center;gap:12px;cursor:pointer;" id="sq-profile-book">
+              <div style="font-size:1.4rem;">📖</div>
+              <div style="flex:1;">
+                <div style="font-weight:600;">Mark · Day 4 of 16</div>
+                <div class="sq-progress" style="margin-top:6px;height:4px;">
+                  <span style="width:25%"></span>
+                </div>
+              </div>
+              <span style="opacity:0.5;">→</span>
+            </div>
 
-          <!-- Featured badges -->
-          <div style="margin:16px 0 8px;display:flex;justify-content:space-between;align-items:center;">
-            <h3 style="margin:0;font-size:0.95rem;">Featured badges</h3>
-            <button type="button" id="sq-open-badges" class="sq-btn-ghost" style="font-size:0.85rem;">See all</button>
-          </div>
-          <div style="display:flex;gap:10px;margin-bottom:16px;">
-            ${['🏆', '📖', '⚡', '🔥'].map((icon, i) => `
-              <div style="
-                width:52px;height:52px;border-radius:14px;
-                background:${i === 0 ? 'linear-gradient(135deg,#FBBF24,#F59E0B)' : i === 1 ? '#E0E7FF' : i === 2 ? '#DBEAFE' : '#FEF3C7'};
-                display:flex;align-items:center;justify-content:center;font-size:1.4rem;
-                box-shadow:var(--sq-shadow-sm);
-              ">${icon}</div>
-            `).join('')}
-          </div>
+            <!-- Featured badges (#21 — clickable) -->
+            <div style="margin:16px 0 8px;display:flex;justify-content:space-between;align-items:center;">
+              <h3 style="margin:0;font-size:0.95rem;">Featured badges</h3>
+              <button type="button" id="sq-open-badges" class="sq-btn-ghost" style="font-size:0.85rem;">See all</button>
+            </div>
+            <div style="display:flex;gap:10px;margin-bottom:16px;">
+              ${FEATURED_BADGE_DETAILS.map((b, i) => `
+                <button type="button" class="sq-badge-inspect-btn" data-bidx="${i}" aria-label="${b.title}" style="
+                  width:54px;height:54px;border-radius:14px;border:0;cursor:pointer;
+                  background:${i === 0 ? 'linear-gradient(135deg,#FBBF24,#F59E0B)' : i === 1 ? '#E0E7FF' : i === 2 ? '#DBEAFE' : '#FEF3C7'};
+                  display:flex;align-items:center;justify-content:center;font-size:1.4rem;
+                  box-shadow:var(--sq-shadow-sm);
+                ">${b.icon}</button>
+              `).join('')}
+            </div>
+          `}
 
-          <!-- Quick links -->
+          ${state.activeBadge ? `
+            <div class="sq-card" style="background:#EEF2FF;border-color:#C7D2FE;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong>${state.activeBadge.icon} ${state.activeBadge.title}</strong>
+                <button type="button" id="sq-close-badge-detail" class="sq-btn-ghost" style="font-size:0.82rem;">Close</button>
+              </div>
+              <div style="font-size:0.78rem;font-weight:600;color:#4338CA;margin-top:2px;">${state.activeBadge.tier} · ${state.activeBadge.progress}</div>
+              <p class="sq-muted" style="margin:6px 0 0;font-size:0.85rem;">${state.activeBadge.desc}</p>
+            </div>
+          ` : ''}
+
+          <!-- Streamlined links (#9, #22, #24 — no duplicate Rewards or Account & Contact) -->
           <div class="sq-card" style="padding:0;overflow:hidden;">
             ${[
               { id: 'friends', icon: '👥', label: 'Friends', value: FRIENDS_LIST.length },
-              { id: 'ranks', icon: '📊', label: 'Ranks', value: '' },
-              { id: 'rewards', icon: '🎁', label: 'Rewards', value: '' },
-              { id: 'battles', icon: '⚔️', label: 'Battles', value: '' },
-              { id: 'settings', icon: '🔒', label: 'Account & Contact settings', value: '' }
+              { id: 'ranks', icon: '📊', label: 'Ranks & Leaderboard', value: '' },
+              { id: 'battles', icon: '⚔️', label: 'Battles', value: '' }
             ].map((item, i, arr) => `
               <button type="button" class="sq-profile-link" data-link="${item.id}" style="
                 display:flex;align-items:center;gap:12px;width:100%;
@@ -157,25 +282,81 @@ export function renderProfileAndFriends(container, {
         </div>
       `;
 
+      container.querySelector('#sq-profile-back-home')?.addEventListener('click', () => go('home'));
+      container.querySelector('#sq-profile-share')?.addEventListener('click', () => {
+        if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(`${state.userName} (${state.handle}) on ScriptureQuest`).catch(() => {});
+        }
+      });
       container.querySelector('#sq-profile-gear-v2')?.addEventListener('click', () => {
         if (typeof onOpenSettings === 'function') onOpenSettings();
         else if (window.sqShell?.openSettings) window.sqShell.openSettings();
       });
-      container.querySelector('#sq-open-badges')?.addEventListener('click', () => {
-        if (typeof onNavigate === 'function') onNavigate('rewards');
+
+      container.querySelector('#sq-edit-profile-btn')?.addEventListener('click', () => {
+        state.draftName = state.userName;
+        state.draftHandle = state.handle;
+        state.editingProfile = !state.editingProfile;
+        paint();
       });
-      container.querySelector('#sq-profile-book')?.addEventListener('click', () => {
-        if (typeof onNavigate === 'function') onNavigate('learn');
+      container.querySelector('#sq-save-profile-btn')?.addEventListener('click', () => {
+        const nameEl = container.querySelector('#sq-edit-name-input');
+        const handleEl = container.querySelector('#sq-edit-handle-input');
+        state.userName = (nameEl?.value || '').trim() || state.userName;
+        const rawHandle = (handleEl?.value || '').trim();
+        if (rawHandle) {
+          state.handle = rawHandle.startsWith('@') ? rawHandle : `@${rawHandle}`;
+        }
+        state.editingProfile = false;
+        paint();
       });
+      container.querySelector('#sq-cancel-profile-btn')?.addEventListener('click', () => {
+        state.editingProfile = false;
+        paint();
+      });
+
+      container.querySelector('#sq-streak-card-btn')?.addEventListener('click', () => {
+        state.streakSheetOpen = !state.streakSheetOpen;
+        paint();
+      });
+      container.querySelector('#sq-close-streak-sheet')?.addEventListener('click', () => {
+        state.streakSheetOpen = false;
+        paint();
+      });
+
+      container.querySelectorAll('[data-profile-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.profileTab = btn.getAttribute('data-profile-tab');
+          state.activeBadge = null;
+          paint();
+        });
+      });
+
+      container.querySelectorAll('.sq-badge-inspect-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-bidx'));
+          state.activeBadge = FEATURED_BADGE_DETAILS[idx] || null;
+          paint();
+        });
+      });
+      container.querySelector('#sq-close-badge-detail')?.addEventListener('click', () => {
+        state.activeBadge = null;
+        paint();
+      });
+      container.querySelector('#sq-open-full-badges')?.addEventListener('click', () => go('rewards'));
+      container.querySelector('#sq-open-badges')?.addEventListener('click', () => go('rewards'));
+      container.querySelector('#sq-profile-go-battles')?.addEventListener('click', () => go('battles'));
+      container.querySelector('#sq-profile-book')?.addEventListener('click', () => go('learn'));
+
       container.querySelectorAll('.sq-profile-link').forEach((btn) => {
         btn.addEventListener('click', () => {
           const link = btn.getAttribute('data-link');
-          if (link === 'friends') { state.subtab = 'friends'; paint(); }
-          else if (link === 'settings') {
-            if (typeof onOpenSettings === 'function') onOpenSettings();
-            else if (window.sqShell?.openSettings) window.sqShell.openSettings();
+          if (link === 'friends') {
+            state.subtab = 'friends';
+            paint();
+          } else {
+            go(link);
           }
-          else if (typeof onNavigate === 'function') onNavigate(link === 'rewards' ? 'rewards' : link);
         });
       });
       return;
@@ -197,8 +378,8 @@ export function renderProfileAndFriends(container, {
         <!-- Tabs -->
         <div style="display:flex;gap:4px;margin-bottom:14px;border-bottom:1px solid var(--sq-border-subtle);">
           ${[
-            { id: 'friends', label: `Friends` },
-            { id: 'requests', label: `Requests`, badge: state.requests.length },
+            { id: 'friends', label: 'Friends' },
+            { id: 'requests', label: 'Requests', badge: state.requests.length },
             { id: 'find', label: 'Find' }
           ].map((t) => `
             <button type="button" class="sq-ftab ${state.friendsTab === t.id ? 'is-active' : ''}" data-ftab="${t.id}"
@@ -338,7 +519,6 @@ export function renderProfileAndFriends(container, {
       </div>
     `;
 
-    // Events
     container.querySelector('#sq-back-to-profile')?.addEventListener('click', () => {
       state.subtab = 'profile';
       paint();
@@ -353,7 +533,10 @@ export function renderProfileAndFriends(container, {
       state.search = e.target.value;
       paint();
       const input = container.querySelector('#sq-friend-search');
-      if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+      if (input) {
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
     });
     container.querySelector('#sq-contact-match-btn')?.addEventListener('click', () => {
       state.contactModalOpen = true;
