@@ -1,4 +1,4 @@
-import { getOnboardingProfile, renderOnboardingWizard } from './onboarding-v2.js';
+import { getOnboardingProfile } from './onboarding-v2.js';
 import { renderMascot, MASCOT_COPY } from './mascot.js';
 
 function getGreeting() {
@@ -12,16 +12,25 @@ function isOnline() {
   return typeof navigator !== 'undefined' ? navigator.onLine : true;
 }
 
-export function renderHomeDashboard(container, { navigate, userName = 'Grace', streak = 7, xp = 1240, offline = !isOnline() } = {}) {
+export function renderHomeDashboard(
+  container,
+  { navigate, userName = 'Grace', streak = 7, xp = 1240, offline = !isOnline() } = {}
+) {
   if (!container) return;
 
   const profile = getOnboardingProfile();
   const bookName = profile.monthlyBook || 'Mark';
-  const bookChapters = bookName === 'Mark' ? 16 : 28; // simple fallback
+  const bookChapters = bookName === 'Mark' ? 16 : 28;
   const day = 4;
   const progressPct = Math.round((day / bookChapters) * 100);
-  const nudgeText = document.getElementById('sq-rotating-nudge-text')?.textContent ||
+  const nudgeText =
+    document.getElementById('sq-rotating-nudge-text')?.textContent ||
     MASCOT_COPY.rotatingNudges[0];
+
+  const go = (screen) => {
+    if (typeof navigate === 'function') navigate(screen);
+    else if (typeof window.showScreen === 'function') window.showScreen(screen);
+  };
 
   // ===== OFFLINE STATE =====
   if (offline) {
@@ -46,11 +55,6 @@ export function renderHomeDashboard(container, { navigate, userName = 'Grace', s
         </div>
       </div>
     `;
-
-    const go = (screen) => {
-      if (typeof navigate === 'function') navigate(screen);
-      else if (typeof window.showScreen === 'function') window.showScreen(screen);
-    };
 
     container.querySelector('#sq-home-continue-reading')?.addEventListener('click', () => go('learn'));
     container.querySelector('#sq-home-try-reconnect')?.addEventListener('click', () => {
@@ -84,6 +88,12 @@ export function renderHomeDashboard(container, { navigate, userName = 'Grace', s
         </button>
       </header>
 
+      <!-- One-shot auto-dismissing nudge (#2) -->
+      <div id="sq-home-once-nudge" class="sq-nudge-strip" style="margin:8px 0 14px;max-width:none;">
+        ${renderMascot({ size: 32 })}
+        <span style="flex:1;font-size:0.86rem;">${nudgeText}</span>
+      </div>
+
       <!-- Daily Quiz hero -->
       <section class="sq-card sq-daily-quiz-banner" aria-label="Today's Daily Quiz">
         <small style="opacity:0.9;font-weight:600;letter-spacing:0.04em;">DAILY QUIZ</small>
@@ -113,60 +123,39 @@ export function renderHomeDashboard(container, { navigate, userName = 'Grace', s
         </div>
       </section>
 
-      <!-- Highlights -->
+      <!-- Highlights (#7 & #9) -->
       <section aria-label="Highlights">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
           <h3 style="margin:0;font-size:1rem;">Highlights</h3>
           <span class="sq-muted" style="font-size:0.8rem;">This week</span>
         </div>
         <div class="sq-highlights-grid">
-          <div class="sq-highlight-card">
+          <button type="button" id="sq-home-rank-card" class="sq-highlight-card">
             <div class="label">Your rank</div>
-            <div class="value">#12 <span style="font-size:0.78rem;color:var(--sq-emerald);font-weight:600;">▲ 3</span></div>
-          </div>
-          <div class="sq-highlight-card">
-            <div class="label">New badge</div>
-            <div class="value" style="font-size:0.95rem;">Week Warrior ✨</div>
-          </div>
-        </div>
-        <div class="sq-card" style="margin-top:10px;padding:14px 16px;display:flex;align-items:center;gap:12px;">
-          <div style="width:36px;height:36px;border-radius:50%;background:#EEF2FF;display:flex;align-items:center;justify-content:center;font-size:1.1rem;">💬</div>
-          <div style="flex:1;font-size:0.9rem;">
-            <strong>Grace</strong> posted a reflection in <strong>Gospel Readers</strong>
-          </div>
+            <div class="value">#12 <span style="font-size:0.78rem;color:var(--sq-emerald);font-weight:600;">▲ 3 →</span></div>
+          </button>
+          <button type="button" id="sq-home-community-highlight" class="sq-highlight-card">
+            <div class="label">Community</div>
+            <div class="value" style="font-size:0.88rem;line-height:1.35;">Grace posted a reflection in Gospel Readers</div>
+          </button>
         </div>
       </section>
-
-      <!-- Rewards -->
-      <button type="button" id="sq-home-rewards-btn" class="sq-card sq-rewards-link" style="margin-top:4px;">
-        <div>
-          <strong style="font-size:0.95rem;">Rewards</strong>
-          <div class="sq-muted" style="font-size:0.82rem;margin-top:2px;">${xp.toLocaleString()} pts · 260 to next milestone</div>
-        </div>
-        <span style="font-size:1.2rem;opacity:0.7;">→</span>
-      </button>
-
-      <!-- Nudge -->
-      <div class="sq-nudge-strip" style="margin-top:14px;">
-        ${renderMascot({ size: 36 })}
-        <span style="flex:1;font-size:0.88rem;">${nudgeText}</span>
-      </div>
-
-      <div id="sq-home-onboarding-slot" class="sq-hidden"></div>
     </div>
   `;
 
-  const go = (screen) => {
-    if (typeof navigate === 'function') navigate(screen);
-    else if (typeof window.showScreen === 'function') window.showScreen(screen);
-  };
+  // Auto-dismiss nudge once after 2.2s (#2)
+  const onceNudge = container.querySelector('#sq-home-once-nudge');
+  if (onceNudge) {
+    setTimeout(() => {
+      onceNudge.style.opacity = '0';
+      setTimeout(() => onceNudge.remove(), 250);
+    }, 2200);
+  }
 
   container.querySelector('#sq-home-start-quiz')?.addEventListener('click', () => go('quiz'));
   container.querySelector('#sq-home-continue-reading')?.addEventListener('click', () => go('learn'));
-  container.querySelector('#sq-home-review-now')?.addEventListener('click', () => go('learn'));
-  container.querySelector('#sq-home-rewards-btn')?.addEventListener('click', () => go('profile'));
-  container.querySelector('#sq-home-notifications')?.addEventListener('click', () => {
-    // placeholder — can open a notifications drawer later
-    alert('Notifications coming in next polish pass ✨');
-  });
+  container.querySelector('#sq-home-review-now')?.addEventListener('click', () => go('revisions'));
+  container.querySelector('#sq-home-rank-card')?.addEventListener('click', () => go('ranks'));
+  container.querySelector('#sq-home-community-highlight')?.addEventListener('click', () => go('communities'));
+  container.querySelector('#sq-home-notifications')?.addEventListener('click', () => go('notifications'));
 }

@@ -1,8 +1,6 @@
-import { getOnboardingProfile } from './onboarding-v2.js';
-import { renderMascot } from './mascot.js';
+import { getOnboardingProfile, ONBOARDING_KEY } from './onboarding-v2.js';
 
 const READING_STATE_KEY = 'sq_v2_bible_reading_state';
-const READER_PREFS_KEY = 'sq_v2_reader_prefs';
 
 const NT_CHAPTER_COUNTS = {
   Matthew: 28, Mark: 16, Luke: 24, John: 21, Acts: 28, Romans: 16,
@@ -56,32 +54,26 @@ function saveReadingState(state) {
   }));
 }
 
-function loadReaderPrefs() {
-  try {
-    return JSON.parse(localStorage.getItem(READER_PREFS_KEY) || 'null') || {
-      mode: 'light',
-      fontSize: 17,
-      serif: true
-    };
-  } catch (_) {
-    return { mode: 'light', fontSize: 17, serif: true };
-  }
+function persistMonthlyBook(bookName) {
+  const current = getOnboardingProfile();
+  localStorage.setItem(ONBOARDING_KEY, JSON.stringify({
+    ...current,
+    monthlyBook: bookName,
+    completed: true
+  }));
 }
 
-function saveReaderPrefs(prefs) {
-  localStorage.setItem(READER_PREFS_KEY, JSON.stringify(prefs));
-}
-
-export function renderBibleLearningView(container, { onOpenAssessment, onOpenRevisions, navigate } = {}) {
+export function renderBibleLearningView(container, { onOpenRevisions, onBack, navigate } = {}) {
   if (!container) return;
 
-  const profile = getOnboardingProfile();
-  const bookName = NT_CHAPTER_COUNTS[profile.monthlyBook] ? profile.monthlyBook : 'Mark';
-  const state = loadReadingState(bookName);
-  const prefs = loadReaderPrefs();
+  const initialProfile = getOnboardingProfile();
+  let bookName = NT_CHAPTER_COUNTS[initialProfile.monthlyBook] ? initialProfile.monthlyBook : 'Mark';
+  let state = loadReadingState(bookName);
   let readerOpen = false;
   let activeChapter = state.currentChapter;
-  let showTextSettings = false;
+  let bookPickerOpen = false;
+
+  const allBooks = Object.keys(NT_CHAPTER_COUNTS);
 
   function paint() {
     const doneCount = state.completedChapters.size;
@@ -92,29 +84,26 @@ export function renderBibleLearningView(container, { onOpenAssessment, onOpenRev
       ref: `${state.book} ${activeChapter} (WEB — World English Bible, public domain)`,
       verses: [
         `Reading passage for ${state.book} chapter ${activeChapter} from the World English Bible (public domain).`,
-        'Use the text controls below to adjust theme, font size, or typeface, or mark this reading complete if using a hardcopy Bible.'
+        'Mark this reading complete when finished or continue through your daily plan.'
       ]
     };
 
     const chapters = Array.from({ length: state.totalChapters }, (_, idx) => idx + 1);
 
-    // ========== READER MODE ==========
+    // ========== READER MODE (bottom Aa removed per #5) ==========
     if (readerOpen) {
       container.innerHTML = `
         <div class="sq-animate-in" style="max-width:640px;margin:0 auto;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
             <button type="button" id="sq-reader-back" class="sq-btn-ghost">← Back</button>
             <strong style="font-size:0.95rem;">${state.book} ${activeChapter}</strong>
-            <button type="button" id="sq-reader-settings" class="sq-btn-ghost" style="font-size:1.1rem;">Aa</button>
+            <span style="width:48px;"></span>
           </div>
 
           <article class="sq-card" style="
-            font-size:${prefs.fontSize}px;
-            font-family:${prefs.serif ? 'Georgia, \"Times New Roman\", serif' : 'Inter, system-ui, sans-serif'};
+            font-size:17px;
+            font-family:Georgia, 'Times New Roman', serif;
             line-height:1.7;
-            background:${prefs.mode === 'dark' ? '#111827' : prefs.mode === 'sepia' ? '#F6F1E7' : '#FFFFFF'};
-            color:${prefs.mode === 'dark' ? '#F8FAFC' : '#0F172A'};
-            border-color:${prefs.mode === 'dark' ? '#1E293B' : prefs.mode === 'sepia' ? '#E5DEC9' : 'var(--sq-border-subtle)'};
             min-height:50vh;
           ">
             <h2 style="margin:0 0 12px;font-size:1.25em;letter-spacing:-0.01em;">${passage.title}</h2>
@@ -123,25 +112,6 @@ export function renderBibleLearningView(container, { onOpenAssessment, onOpenRev
               <p style="margin:0 0 1em;"><sup style="color:var(--sq-primary);font-weight:600;margin-right:4px;">${i + 1}</sup>${v}</p>
             `).join('')}
           </article>
-
-          ${showTextSettings ? `
-            <div class="sq-card sq-card-glass" style="margin-top:12px;">
-              <h3 style="margin:0 0 12px;font-size:0.95rem;">Text settings</h3>
-              <div style="margin-bottom:14px;">
-                <div class="sq-muted" style="font-size:0.78rem;margin-bottom:6px;">Size</div>
-                <input type="range" id="sq-font-size" min="14" max="24" value="${prefs.fontSize}" style="width:100%;" />
-              </div>
-              <div style="display:flex;gap:8px;margin-bottom:14px;">
-                <button type="button" class="sq-btn-secondary sq-mode-btn ${prefs.mode === 'light' ? 'is-active' : ''}" data-mode="light" style="flex:1;">Light</button>
-                <button type="button" class="sq-btn-secondary sq-mode-btn ${prefs.mode === 'sepia' ? 'is-active' : ''}" data-mode="sepia" style="flex:1;">Sepia</button>
-                <button type="button" class="sq-btn-secondary sq-mode-btn ${prefs.mode === 'dark' ? 'is-active' : ''}" data-mode="dark" style="flex:1;">Dark</button>
-              </div>
-              <label class="sq-toggle-row" style="margin:0;">
-                <input type="checkbox" id="sq-serif-toggle" ${prefs.serif ? 'checked' : ''} />
-                <span>Serif font</span>
-              </label>
-            </div>
-          ` : ''}
 
           <div style="margin-top:16px;">
             <button type="button" id="sq-mark-complete" class="sq-btn-primary" style="width:100%;padding:14px;">
@@ -153,28 +123,6 @@ export function renderBibleLearningView(container, { onOpenAssessment, onOpenRev
 
       container.querySelector('#sq-reader-back')?.addEventListener('click', () => {
         readerOpen = false;
-        showTextSettings = false;
-        paint();
-      });
-      container.querySelector('#sq-reader-settings')?.addEventListener('click', () => {
-        showTextSettings = !showTextSettings;
-        paint();
-      });
-      container.querySelector('#sq-font-size')?.addEventListener('input', (e) => {
-        prefs.fontSize = Number(e.target.value);
-        saveReaderPrefs(prefs);
-        paint();
-      });
-      container.querySelectorAll('.sq-mode-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          prefs.mode = btn.getAttribute('data-mode');
-          saveReaderPrefs(prefs);
-          paint();
-        });
-      });
-      container.querySelector('#sq-serif-toggle')?.addEventListener('change', (e) => {
-        prefs.serif = e.target.checked;
-        saveReaderPrefs(prefs);
         paint();
       });
       container.querySelector('#sq-mark-complete')?.addEventListener('click', () => {
@@ -185,7 +133,6 @@ export function renderBibleLearningView(container, { onOpenAssessment, onOpenRev
         }
         saveReadingState(state);
         readerOpen = false;
-        showTextSettings = false;
         paint();
       });
       return;
@@ -196,14 +143,33 @@ export function renderBibleLearningView(container, { onOpenAssessment, onOpenRev
       <div class="sq-animate-in">
         <!-- Header -->
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;">
-          <div>
-            <h2 style="margin:0;font-size:1.35rem;letter-spacing:-0.02em;">${state.book}</h2>
-            <p class="sq-muted" style="margin:2px 0 0;">New Testament · ${state.totalChapters} chapters</p>
+          <div style="display:flex;align-items:center;gap:8px;">
+            ${typeof onBack === 'function' ? `<button type="button" id="sq-learn-back" class="sq-btn-ghost">←</button>` : ''}
+            <div>
+              <h2 style="margin:0;font-size:1.35rem;letter-spacing:-0.02em;">${state.book}</h2>
+              <p class="sq-muted" style="margin:2px 0 0;">New Testament · ${state.totalChapters} chapters</p>
+            </div>
           </div>
           <button type="button" id="sq-switch-book" class="sq-btn-secondary" style="padding:8px 12px;font-size:0.82rem;">
             Switch book
           </button>
         </div>
+
+        ${bookPickerOpen ? `
+          <div class="sq-card" style="margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <strong style="font-size:0.95rem;">Choose a book</strong>
+              <button type="button" id="sq-close-book-picker" class="sq-btn-ghost" style="font-size:0.8rem;">Close</button>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;max-height:200px;overflow-y:auto;">
+              ${allBooks.map((b) => `
+                <button type="button" class="sq-btn-secondary sq-pick-book-btn ${b === state.book ? 'is-active' : ''}" data-book="${b}" style="padding:6px 10px;font-size:0.8rem;">
+                  ${b} (${NT_CHAPTER_COUNTS[b]})
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
 
         <!-- Mode tabs -->
         <div style="display:flex;gap:8px;margin-bottom:16px;">
@@ -241,7 +207,7 @@ export function renderBibleLearningView(container, { onOpenAssessment, onOpenRev
           </button>
         </section>
 
-        <!-- Revisions due -->
+        <!-- Revisions due (#6) -->
         <button type="button" id="sq-open-revisions-btn" class="sq-card" style="
           display:flex;align-items:center;justify-content:space-between;
           background:linear-gradient(135deg,#FFFBEB,#FEF3C7);
@@ -254,7 +220,7 @@ export function renderBibleLearningView(container, { onOpenAssessment, onOpenRev
               <div class="sq-muted" style="font-size:0.8rem;">Keep what you’ve learned</div>
             </div>
           </div>
-          <span style="opacity:0.6;">→</span>
+          <span style="opacity:0.75;font-weight:700;">→</span>
         </button>
 
         <!-- Daily plan -->
@@ -306,6 +272,30 @@ export function renderBibleLearningView(container, { onOpenAssessment, onOpenRev
       </div>
     `;
 
+    container.querySelector('#sq-learn-back')?.addEventListener('click', () => {
+      if (typeof onBack === 'function') onBack();
+      else if (typeof navigate === 'function') navigate('home');
+    });
+    container.querySelector('#sq-switch-book')?.addEventListener('click', () => {
+      bookPickerOpen = !bookPickerOpen;
+      paint();
+    });
+    container.querySelector('#sq-close-book-picker')?.addEventListener('click', () => {
+      bookPickerOpen = false;
+      paint();
+    });
+    container.querySelectorAll('.sq-pick-book-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const chosen = btn.getAttribute('data-book');
+        if (!chosen || !NT_CHAPTER_COUNTS[chosen]) return;
+        bookName = chosen;
+        persistMonthlyBook(chosen);
+        state = loadReadingState(chosen);
+        activeChapter = state.currentChapter;
+        bookPickerOpen = false;
+        paint();
+      });
+    });
     container.querySelector('#sq-start-today')?.addEventListener('click', () => {
       readerOpen = true;
       paint();
@@ -317,10 +307,6 @@ export function renderBibleLearningView(container, { onOpenAssessment, onOpenRev
     container.querySelector('#sq-open-revisions-btn')?.addEventListener('click', () => {
       if (typeof onOpenRevisions === 'function') onOpenRevisions();
       else if (typeof navigate === 'function') navigate('revisions');
-    });
-    container.querySelector('#sq-switch-book')?.addEventListener('click', () => {
-      if (typeof navigate === 'function') navigate('onboarding');
-      else alert('Open onboarding to switch monthly book');
     });
   }
 
