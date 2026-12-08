@@ -1,0 +1,69 @@
+/* src/styles/v2-polish.css */
+:root {
+  --bg-app: #f7f8fa;
+  --bg-surface: #ffffff;
+  --bg-subtle: #eef1f6;
+  --text-primary: #141824;
+  --text-secondary: #5a6478;
+  --accent-primary: #2563eb;
+  --accent-soft: #e8f0fe;
+  --border-subtle: #e3e7ef;
+  --radius-card: 16px;
+  --radius-pill: 999px;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+body {
+  margin: 0;
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  overflow-x: hidden;
+}
+
+/* Prevent typing/search layout bounce or vibration */
+.sq-stable-screen {
+  min-height: 100dvh;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+.sq-input-clean {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 15px;
+  line-height: 1.4;
+  transition: border-color 140ms ease;
+}
+
+.sq-input-clean:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+}
+
+/* Skeleton shell (#30) */
+.sq-skeleton {
+  background: linear-gradient(90deg, #eceff5 25%, #f5f7fb 50%, #eceff5 75%);
+  background-size: 200% 100%;
+  animation: sq-shimmer 1.25s infinite linear;
+  border-radius: 10px;
+}
+
+@keyframes sq-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sq-skeleton {
+    animation: none;
+  }
+}
