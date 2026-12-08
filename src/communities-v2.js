@@ -78,7 +78,7 @@ const INITIAL_COMMUNITIES = [
 
 const TOPICS = ['ALL', 'Gospels', 'Prayer', 'Youth', 'Beginners'];
 
-export function renderCommunitiesDiscovery(container, { userStreak = 6, onOpenCommunity, navigate } = {}) {
+export function renderCommunitiesDiscovery(container, { userStreak = 6, onOpenCommunity, onBack, navigate } = {}) {
   if (!container) return;
 
   const state = {
@@ -86,7 +86,7 @@ export function renderCommunitiesDiscovery(container, { userStreak = 6, onOpenCo
     search: '',
     topic: 'ALL',
     pendingRequests: new Set(),
-    view: 'discovery', // discovery | create | hosting-locked
+    view: 'discovery', // discovery | create
     newName: '',
     newTopic: 'Gospels',
     newDescription: '',
@@ -105,7 +105,7 @@ export function renderCommunitiesDiscovery(container, { userStreak = 6, onOpenCo
       container.innerHTML = `
         <div class="sq-animate-in" style="max-width:480px;margin:0 auto;">
           <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
-            <button type="button" id="sq-create-back" class="sq-btn-ghost">←</button>
+            <button type="button" id="sq-create-back" class="sq-btn-ghost">← Back</button>
             <h2 style="margin:0;font-size:1.25rem;">Host a community</h2>
           </div>
 
@@ -128,7 +128,6 @@ export function renderCommunitiesDiscovery(container, { userStreak = 6, onOpenCo
               <h3 style="margin:12px 0 6px;">Your hosting circle is full</h3>
               <p class="sq-muted">You can host up to ${CAPS.maxHosted} communities at a time.</p>
               <div class="sq-stat-pill" style="margin:12px auto;display:inline-flex;">Hosting ${hostedCount} / ${CAPS.maxHosted}</div>
-              <p class="sq-muted" style="font-size:0.85rem;margin-top:8px;">Leave or complete one before starting another.</p>
               <button type="button" id="sq-create-back-2" class="sq-btn-secondary" style="margin-top:16px;width:100%;">
                 Back to communities
               </button>
@@ -209,13 +208,16 @@ export function renderCommunitiesDiscovery(container, { userStreak = 6, onOpenCo
 
     container.innerHTML = `
       <div class="sq-animate-in">
-        <!-- Header -->
+        <!-- Header with return arrow (#4) -->
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px;">
-          <div>
-            <h2 style="margin:0;font-size:1.35rem;letter-spacing:-0.02em;">Communities</h2>
-            <p class="sq-muted" style="margin:2px 0 0;font-size:0.85rem;">
-              Hosting ${hostedCount}/${CAPS.maxHosted} · Joined ${joinedCount}/${CAPS.maxJoined}
-            </p>
+          <div style="display:flex;align-items:center;gap:8px;">
+            ${typeof onBack === 'function' ? `<button type="button" id="sq-comm-disc-back" class="sq-btn-ghost">←</button>` : ''}
+            <div>
+              <h2 style="margin:0;font-size:1.35rem;letter-spacing:-0.02em;">Communities</h2>
+              <p class="sq-muted" style="margin:2px 0 0;font-size:0.85rem;">
+                Hosting ${hostedCount}/${CAPS.maxHosted} · Joined ${joinedCount}/${CAPS.maxJoined}
+              </p>
+            </div>
           </div>
           <button type="button" id="sq-open-create" class="sq-btn-primary" style="padding:9px 14px;font-size:0.85rem;">
             + Create
@@ -224,18 +226,15 @@ export function renderCommunitiesDiscovery(container, { userStreak = 6, onOpenCo
 
         <!-- Streak / host eligibility banner -->
         ${!canHost ? `
-          <div class="sq-nudge-strip" style="margin:12px 0;background:linear-gradient(135deg,#EEF2FF,#E0E7FF);border-color:#C7D2FE;">
+          <div class="sq-nudge-strip" style="margin:12px 0;max-width:none;background:#EEF2FF;border-color:#C7D2FE;">
             <span style="font-size:1.1rem;">🔥</span>
             <span style="flex:1;font-size:0.85rem;">
               Host after a ${CAPS.minStreakToHost}-day streak · <strong>${streakGap} to go</strong>
             </span>
-            <div class="sq-progress" style="width:60px;height:4px;margin:0;">
-              <span style="width:${Math.min(100, (userStreak / CAPS.minStreakToHost) * 100)}%"></span>
-            </div>
           </div>
         ` : ''}
 
-        <!-- Search -->
+        <!-- Anti-shake Search (#13, #14) -->
         <div class="sq-field" style="margin:12px 0 10px;">
           <input type="search" id="sq-comm-search" placeholder="Search communities by name or topic" value="${state.search}" />
         </div>
@@ -263,7 +262,7 @@ export function renderCommunitiesDiscovery(container, { userStreak = 6, onOpenCo
             <div style="display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;">
               ${myCommunities.map((c) => `
                 <button type="button" class="sq-card sq-open-comm" data-id="${c.id}" style="
-                  min-width:110px;padding:14px 12px;text-align:center;cursor:pointer;
+                  min-width:120px;margin:0;padding:14px 12px;text-align:center;cursor:pointer;
                   border:1.5px solid var(--sq-border-subtle);
                 ">
                   <div style="
@@ -275,13 +274,6 @@ export function renderCommunitiesDiscovery(container, { userStreak = 6, onOpenCo
                   <div class="sq-muted" style="font-size:0.72rem;">${c.role || 'Member'}</div>
                 </button>
               `).join('')}
-              <button type="button" id="sq-join-more" class="sq-card" style="
-                min-width:90px;padding:14px 12px;text-align:center;cursor:pointer;
-                border:1.5px dashed var(--sq-border-subtle);background:transparent;
-              ">
-                <div style="font-size:1.4rem;margin-bottom:6px;">+</div>
-                <div class="sq-muted" style="font-size:0.75rem;">Join one</div>
-              </button>
             </div>
           </section>
         ` : ''}
@@ -294,11 +286,11 @@ export function renderCommunitiesDiscovery(container, { userStreak = 6, onOpenCo
               ${recommended.map((c) => {
                 const isReq = state.pendingRequests.has(c.id);
                 return `
-                  <div class="sq-card" style="padding:16px;">
+                  <div class="sq-card" style="margin:0;padding:16px;">
                     <div style="display:flex;gap:12px;align-items:flex-start;">
                       <div style="
                         width:44px;height:44px;border-radius:12px;flex-shrink:0;
-                        background:linear-gradient(135deg,#A5B4FC,#818CF8);color:#fff;
+                        background:#818CF8;color:#fff;
                         display:flex;align-items:center;justify-content:center;font-weight:700;
                       ">${c.name.charAt(0)}</div>
                       <div style="flex:1;min-width:0;">
@@ -333,7 +325,7 @@ export function renderCommunitiesDiscovery(container, { userStreak = 6, onOpenCo
               ">
                 <div style="
                   width:40px;height:40px;border-radius:10px;flex-shrink:0;
-                  background:var(--sq-gradient-soft);color:var(--sq-primary-indigo);
+                  background:#EEF2FF;color:var(--sq-primary-indigo);
                   display:flex;align-items:center;justify-content:center;font-weight:700;
                 ">${c.name.charAt(0)}</div>
                 <div style="flex:1;min-width:0;">
@@ -352,16 +344,19 @@ export function renderCommunitiesDiscovery(container, { userStreak = 6, onOpenCo
       </div>
     `;
 
-    // Events
-    container.querySelector('#sq-open-create')?.addEventListener('click', () => { state.view = 'create'; paint(); });
-    container.querySelector('#sq-join-more')?.addEventListener('click', () => {
-      container.querySelector('#sq-comm-search')?.focus();
+    container.querySelector('#sq-comm-disc-back')?.addEventListener('click', () => {
+      if (typeof onBack === 'function') onBack();
+      else if (typeof navigate === 'function') navigate('home');
     });
+    container.querySelector('#sq-open-create')?.addEventListener('click', () => { state.view = 'create'; paint(); });
     container.querySelector('#sq-comm-search')?.addEventListener('input', (e) => {
       state.search = e.target.value;
       paint();
       const input = container.querySelector('#sq-comm-search');
-      if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+      if (input) {
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
     });
     container.querySelectorAll('.sq-comm-topic').forEach((btn) => {
       btn.addEventListener('click', () => {
