@@ -7,9 +7,17 @@ import { renderProfileAndFriends } from './profile-social-v2.js';
 import { renderBattlesAndRewards } from './battles-rewards-v2.js';
 import { renderCommunitiesDiscovery } from './communities-v2.js';
 import { renderCommunitySpace } from './community-room-v2.js';
-import { syncPhaseAShellState } from './shell.js';
+import { getOnboardingProfile } from './onboarding-v2.js';
+import { syncPhaseAShellState, renderBackButton, setImmersive } from './shell.js';
+
+const MAIN_SCREENS = ['home', 'learn', 'groups', 'profile'];
+const PARENT = { battles: 'profile', badges: 'profile', ranks: 'profile', revisions: 'home' };
+const ALIASES = { path: 'learn', journey: 'learn', rewards: 'badges', leaderboard: 'ranks' };
 
 let activeRoute = null;
+let lastMain = 'home';
+let enterTimer = null;
+let backObserver = null;
 
 function getOrCreateV2Viewport() {
   let host = document.getElementById('sq-v2-viewport');
@@ -28,13 +36,7 @@ function getOrCreateV2Viewport() {
 }
 
 function hideLegacyAppViewsWhenV2Active() {
-  const legacySelectors = [
-    '#app',
-    '#main-app',
-    '[data-legacy-shell]',
-    '.legacy-home',
-    '.legacy-nav'
-  ];
+  const legacySelectors = ['#app', '#main-app', '[data-legacy-shell]', '.legacy-home', '.legacy-nav'];
   document.querySelectorAll(legacySelectors.join(',')).forEach((el) => {
     if (!el.contains(document.getElementById('sq-v2-viewport')) && !el.querySelector('#sq-v2-viewport')) {
       el.classList.add('sq-hidden');
@@ -42,39 +44,94 @@ function hideLegacyAppViewsWhenV2Active() {
   });
 }
 
+function markEnter(host) {
+  host.classList.add('sq-route-enter');
+  clearTimeout(enterTimer);
+  enterTimer = setTimeout(() => host.classList.remove('sq-route-enter'), 350);
+}
+
+function getFloatingBack() {
+  let btn = document.getElementById('sq-floating-back');
+  if (!btn) {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = renderBackButton('sq-floating-back');
+    btn = wrap.firstElementChild;
+    btn.classList.add('sq-floating-back', 'sq-hidden');
+    document.body.appendChild(btn);
+  }
+  return btn;
+}
+
+// Shows a back arrow on every sub-page. If the page already draws its own, ours stays hidden.
+function setupBack(host, onBack) {
+  const btn = getFloatingBack();
+  if (backObserver) backObserver.disconnect();
+  btn.onclick = onBack || null;
+  if (!onBack) {
+    btn.classList.add('sq-hidden');
+    host.classList.remove('sq-has-floating-back');
+    return;
+  }
+  const update = () => {
+    const ownBack = host.querySelector('.sq-back-btn, [id*="back" i]');
+    btn.classList.toggle('sq-hidden', Boolean(ownBack));
+    host.classList.toggle('sq-has-floating-back', !ownBack);
+  };
+  update();
+  backObserver = new MutationObserver(update);
+  backObserver.observe(host, { childList: true, subtree: true });
+}
+
 export function routeV2Screen(screenName = 'home', params = {}) {
-  const clean = (screenName === 'path' || screenName === 'journey') ? 'learn' : screenName;
+  const clean = ALIASES[screenName] || screenName;
   const host = getOrCreateV2Viewport();
   hideLegacyAppViewsWhenV2Active();
-  syncPhaseAShellState(clean);
+  syncPhaseAShellState(clean, { immersive: clean === 'quiz' });
 
-  const key = `${clean}:${JSON.stringify(params || {})}`;
-  activeRoute = key;
+  activeRoute = `${clean}:${JSON.stringify(params || {})}`;
+  if (MAIN_SCREENS.includes(clean)) lastMain = clean;
+  markEnter(host);
+  window.scrollTo(0, 0);
+
+  const goBack = () => routeV2Screen(PARENT[clean] || lastMain || 'home');
+  setupBack(host, MAIN_SCREENS.includes(clean) ? null : goBack);
 
   if (clean === 'home') {
-    renderHomeDashboard(host, {
-      navigate: routeV2Screen,
-      user: window.sqCurrentUser || null
-    });
+    renderHomeDashboard(host, { navigate: routeV2Screen, user: window.sqCurrentUser || null });
     return;
   }
 
   if (clean === 'learn') {
+    const backToLearn = () => routeV2Screen('learn');
     renderBibleLearningView(host, {
       user: window.sqCurrentUser || null,
-      onOpenAssessment: ({ book, chapter }) => {
+      navigate: routeV2Screen,
+      onOpenAssessment: ({ book, chapter } = {}) => {
+        setImmersive(true);
+        setupBack(host, backToLearn);
         renderAssessmentAndRevisions(host, {
-          book,
+          book: book || getOnboardingProfile().monthlyBook || 'Mark',
           chapter,
-          onBack: () => routeV2Screen('learn')
+          onBack: backToLearn
         });
       },
-      onOpenRevisions: ({ book }) => {
+      onOpenRevisions: ({ book } = {}) => {
+        setImmersive(true);
+        setupBack(host, backToLearn);
         renderAssessmentAndRevisions(host, {
-          book,
-          onBack: () => routeV2Screen('learn')
+          book: book || getOnboardingProfile().monthlyBook || 'Mark',
+          onBack: backToLearn
         });
       }
+    });
+    return;
+  }
+
+  if (clean === 'revisions') {
+    setImmersive(true);
+    renderAssessmentAndRevisions(host, {
+      book: getOnboardingProfile().monthlyBook || 'Mark',
+      onBack: goBack
     });
     return;
   }
@@ -88,13 +145,13 @@ export function routeV2Screen(screenName = 'home', params = {}) {
   }
 
   if (clean === 'groups') {
+    const backToGroups = () => routeV2Screen('groups');
     renderCommunitiesDiscovery(host, {
       user: window.sqCurrentUser || null,
       onOpenCommunity: (community) => {
-        renderCommunitySpace(host, {
-          community,
-          onBack: () => routeV2Screen('groups')
-        });
+        setImmersive(true);
+        setupBack(host, backToGroups);
+        renderCommunitySpace(host, { community, onBack: backToGroups });
       }
     });
     return;
@@ -103,20 +160,22 @@ export function routeV2Screen(screenName = 'home', params = {}) {
   if (clean === 'profile') {
     renderProfileAndFriends(host, {
       user: window.sqCurrentUser || null,
-      onNavigate: (sub) => routeV2Screen(sub),
+      onNavigate: (sub, p) => routeV2Screen(sub, p),
       onOpenSettings: () => window.sqShell?.openSettings?.()
     });
     return;
   }
 
-  if (clean === 'battles' || clean === 'rewards') {
+  if (clean === 'battles' || clean === 'badges' || clean === 'ranks') {
     renderBattlesAndRewards(host, {
       section: clean,
+      badgeId: params?.badgeId || null,
       user: window.sqCurrentUser || null,
-      onChallengeOnlineUser: ({ targetUid, targetName, online }) => {
-        if (!online) return;
+      onBack: goBack,
+      onChallengeOnlineUser: ({ uid, name } = {}) => {
+        if (!uid) return;
         enqueueIncomingChallenge(
-          { challengerId: targetUid, challengerName: targetName },
+          { challengerId: uid, challengerName: name },
           { onReview: () => routeV2Screen('quiz') }
         );
       }
