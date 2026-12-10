@@ -1,3 +1,7 @@
+/**
+ * ScriptureQuest Daily Quiz – Batch 4
+ * Mobile-first. One question at a time, clear feedback.
+ */
 const DAILY_ATTEMPT_LIMIT = 2;
 const ATTEMPT_STORAGE_KEY = 'sq_v2_daily_quiz_attempts';
 
@@ -84,14 +88,23 @@ function recordDailyQuizAttempt() {
 
 export function renderDailyQuizRunner(container, { questions, onFinish } = {}) {
   if (!container) return;
+
   const remaining = getRemainingDailyQuizAttempts();
   if (remaining <= 0) {
     container.innerHTML = `
-      <section class="sq-card">
-        <h2>Daily Quiz limit reached for today</h2>
-        <p class="sq-muted">You've used both of today's ${DAILY_ATTEMPT_LIMIT} attempts. Come back tomorrow or review a reading.</p>
-      </section>
+      <div class="sq-quiz sq-quiz-empty sq-animate-in">
+        <h2 style="margin:0 0 8px;font-size:1.25rem;letter-spacing:-0.02em;">That’s enough for today</h2>
+        <p class="sq-muted" style="margin:0 0 24px;max-width:280px;margin-left:auto;margin-right:auto;">
+          You’ve used both of today’s attempts. Come back tomorrow, or review a reading.
+        </p>
+        <button type="button" id="sq-quiz-done-btn" class="sq-btn-primary" style="max-width:240px;margin:0 auto;">
+          Back to Home
+        </button>
+      </div>
     `;
+    container.querySelector('#sq-quiz-done-btn')?.addEventListener('click', () => {
+      if (typeof onFinish === 'function') onFinish({ score: 0, total: 0, pct: 0, limited: true });
+    });
     return;
   }
 
@@ -100,24 +113,27 @@ export function renderDailyQuizRunner(container, { questions, onFinish } = {}) {
     index: 0,
     selected: null,
     submitted: false,
-    score: 0,
-    active: true
+    score: 0
   };
 
   window.__sqQuizActive = true;
 
   function paint() {
+    // ---------- RESULT ----------
     if (state.index >= deck.length) {
       window.__sqQuizActive = false;
       recordDailyQuizAttempt();
       const pct = Math.round((state.score / deck.length) * 100);
       container.innerHTML = `
-        <section class="sq-card" aria-label="Daily Quiz Result">
-          <h2>Well done! Daily Quiz complete 🎉</h2>
-          <p><strong>Score:</strong> ${state.score} / ${deck.length} (${pct}%)</p>
-          <p class="sq-muted">Attempts remaining today: ${getRemainingDailyQuizAttempts()}</p>
-          <button type="button" id="sq-quiz-done-btn" class="sq-btn-primary">Back to Home</button>
-        </section>
+        <div class="sq-quiz sq-quiz-result sq-animate-in">
+          <p class="sq-quiz-meta">Daily quiz</p>
+          <h2 style="margin:0;font-size:1.25rem;letter-spacing:-0.02em;">Well done</h2>
+          <div class="sq-quiz-result-score">${state.score}/${deck.length}</div>
+          <p class="sq-quiz-result-sub">${pct}% · ${getRemainingDailyQuizAttempts()} attempt${getRemainingDailyQuizAttempts() === 1 ? '' : 's'} left today</p>
+          <button type="button" id="sq-quiz-done-btn" class="sq-btn-primary" style="max-width:280px;margin:0 auto;">
+            Back to Home
+          </button>
+        </div>
       `;
       container.querySelector('#sq-quiz-done-btn')?.addEventListener('click', () => {
         if (typeof onFinish === 'function') onFinish({ score: state.score, total: deck.length, pct });
@@ -128,45 +144,61 @@ export function renderDailyQuizRunner(container, { questions, onFinish } = {}) {
       return;
     }
 
+    // ---------- QUESTION ----------
     const q = deck[state.index];
     const letters = ['A', 'B', 'C', 'D'];
+    const progressPct = (state.index / deck.length) * 100;
+    const isCorrect = state.submitted && state.selected === q.answerIndex;
+
     container.innerHTML = `
-      <section class="sq-card" aria-label="Daily Quiz Question">
-        <div id="sq-quiz-challenge-toast" class="sq-nudge-strip sq-hidden" role="status" aria-live="polite"></div>
-        <p class="sq-muted">Question ${q.number} of ${deck.length} · ${q.difficulty} · ${q.book}</p>
-        <h3>${q.prompt}</h3>
-        <div class="sq-settings-actions">
-          ${q.options.map((opt, i) => `
-            <button
-              type="button"
-              class="sq-btn-secondary sq-quiz-opt ${state.selected === i ? 'is-active' : ''}"
-              data-opt="${i}"
-              ${state.submitted ? 'disabled' : ''}
-            >
-              <strong>${letters[i]}</strong> ${opt}
-            </button>
-          `).join('')}
+      <div class="sq-quiz sq-animate-in">
+        <div class="sq-quiz-top">
+          <span class="sq-quiz-progress-label">Question ${q.number} of ${deck.length}</span>
+          <span class="sq-quiz-progress-label">${q.difficulty} · ${q.book}</span>
         </div>
-        ${!state.submitted ? `
-          <div class="sq-settings-actions">
+        <div class="sq-quiz-track"><span style="width:${progressPct}%"></span></div>
+
+        <p class="sq-quiz-meta">${q.book}</p>
+        <h2 class="sq-quiz-prompt">${q.prompt}</h2>
+
+        <div class="sq-quiz-options">
+          ${q.options.map((opt, i) => {
+            let cls = 'sq-quiz-opt';
+            if (state.selected === i) cls += ' is-selected';
+            if (state.submitted) {
+              if (i === q.answerIndex) cls += ' is-correct';
+              else if (state.selected === i) cls += ' is-wrong';
+            }
+            return `
+              <button type="button" class="${cls}" data-opt="${i}" ${state.submitted ? 'disabled' : ''}>
+                <span class="sq-quiz-letter">${letters[i]}</span>
+                <span class="sq-quiz-opt-text">${opt}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        ${state.submitted ? `
+          <div class="sq-quiz-feedback">
+            <strong>${isCorrect ? 'Correct' : 'Not quite'}</strong>
+            <p>${q.explanation}</p>
+          </div>
+          <div class="sq-quiz-actions">
+            <button type="button" id="sq-quiz-next-btn" class="sq-btn-primary">Continue</button>
+          </div>
+        ` : `
+          <div class="sq-quiz-actions">
             <button type="button" id="sq-quiz-check-btn" class="sq-btn-primary" ${state.selected === null ? 'disabled' : ''}>
               Check answer
             </button>
           </div>
-        ` : `
-          <div class="sq-verse-box">
-            <strong>${state.selected === q.answerIndex ? 'Nice job!' : 'Good try. Here’s the answer.'}</strong>
-            <p>${q.explanation}</p>
-          </div>
-          <div class="sq-settings-actions">
-            <button type="button" id="sq-quiz-next-btn" class="sq-btn-primary">Continue</button>
-          </div>
         `}
-      </section>
+      </div>
     `;
 
     container.querySelectorAll('.sq-quiz-opt').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (state.submitted) return;
         state.selected = Number(btn.getAttribute('data-opt'));
         paint();
       });
@@ -184,6 +216,7 @@ export function renderDailyQuizRunner(container, { questions, onFinish } = {}) {
       state.selected = null;
       state.submitted = false;
       paint();
+      window.scrollTo(0, 0);
     });
   }
 

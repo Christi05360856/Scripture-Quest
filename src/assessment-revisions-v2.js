@@ -1,3 +1,7 @@
+/**
+ * ScriptureQuest Assessment + Spaced Revisions – Batch 4
+ * Mobile-first retention loops.
+ */
 const PASS_THRESHOLD_PCT = 80;
 const REVISIONS_KEY = 'sq_v2_spaced_revisions';
 
@@ -30,8 +34,9 @@ function saveRevisions(list) {
 
 export function renderAssessmentAndRevisions(container, { book = 'Mark', onBack } = {}) {
   if (!container) return;
+
   const state = {
-    view: 'assessment',
+    view: 'revisions', // default to revisions (what Learn links to)
     answers: {},
     submittedResult: null,
     revisions: loadRevisions(),
@@ -39,41 +44,48 @@ export function renderAssessmentAndRevisions(container, { book = 'Mark', onBack 
   };
 
   function paint() {
+    // ---------- ASSESSMENT ----------
     if (state.view === 'assessment') {
       const answeredCount = Object.keys(state.answers).length;
       const result = state.submittedResult;
 
       container.innerHTML = `
-        <section class="sq-card" aria-label="Chapter Assessment">
-          <h2>${book} Comprehension Check</h2>
-          <p class="sq-muted">Score at least ${PASS_THRESHOLD_PCT}% to pass. Retries are always available.</p>
+        <div class="sq-ass sq-animate-in">
+          <header class="sq-ass-header">
+            <h1>${book} check</h1>
+            <p>Score at least ${PASS_THRESHOLD_PCT}% to pass. You can retry anytime.</p>
+          </header>
+
           ${ASSESSMENT_ITEMS.map((item, idx) => `
-            <div class="sq-card">
-              <p><strong>${idx + 1}. ${item.q}</strong></p>
+            <div class="sq-ass-q">
+              <p>${idx + 1}. ${item.q}</p>
               ${item.opts.map((opt, optIdx) => `
-                <label class="sq-toggle-row">
+                <label class="sq-ass-opt">
                   <input type="radio" name="sq-ass-q-${idx}" value="${optIdx}" ${Number(state.answers[idx]) === optIdx ? 'checked' : ''} />
                   <span>${opt}</span>
                 </label>
               `).join('')}
             </div>
           `).join('')}
+
           ${result ? `
-            <div class="sq-verse-box">
-              <strong>${result.passed ? 'Passed! 🎉' : 'Almost there — Try again'}</strong>
-              <p>Score: ${result.correct}/${result.total} (${result.pct}%). Goal: ${PASS_THRESHOLD_PCT}%.</p>
+            <div class="sq-ass-result ${result.passed ? 'is-pass' : 'is-fail'}">
+              <strong>${result.passed ? 'Passed' : 'Almost — try again'}</strong>
+              <p style="margin:6px 0 0;font-size:0.9rem;">${result.correct}/${result.total} (${result.pct}%). Goal: ${PASS_THRESHOLD_PCT}%.</p>
             </div>
           ` : ''}
-          <div class="sq-settings-actions">
+
+          <div class="sq-ass-actions">
             <button type="button" id="sq-submit-assessment" class="sq-btn-primary" ${answeredCount < ASSESSMENT_ITEMS.length ? 'disabled' : ''}>
-              Submit Check (${answeredCount}/${ASSESSMENT_ITEMS.length})
+              Submit (${answeredCount}/${ASSESSMENT_ITEMS.length})
             </button>
-            <button type="button" id="sq-retry-assessment" class="sq-btn-secondary">Reset / Retry</button>
-            <button type="button" id="sq-go-revisions" class="sq-btn-secondary">View 1 / 7 / 30-Day Revisions</button>
-            ${typeof onBack === 'function' ? '<button type="button" id="sq-ass-back" class="sq-btn-secondary">Back to Plan</button>' : ''}
+            <button type="button" id="sq-retry-assessment" class="sq-btn-secondary">Reset</button>
+            <button type="button" id="sq-go-revisions" class="sq-btn-secondary">View revisions</button>
+            ${typeof onBack === 'function' ? '<button type="button" id="sq-ass-back" class="sq-btn-secondary">Back</button>' : ''}
           </div>
-        </section>
+        </div>
       `;
+
       container.querySelectorAll('input[type="radio"]').forEach((radio) => {
         radio.addEventListener('change', (e) => {
           const qIdx = Number((e.target.getAttribute('name') || '').replace('sq-ass-q-', ''));
@@ -88,7 +100,12 @@ export function renderAssessmentAndRevisions(container, { book = 'Mark', onBack 
           if (Number(state.answers[idx]) === item.ans) correct += 1;
         });
         const pct = Math.round((correct / ASSESSMENT_ITEMS.length) * 100);
-        state.submittedResult = { correct, total: ASSESSMENT_ITEMS.length, pct, passed: pct >= PASS_THRESHOLD_PCT };
+        state.submittedResult = {
+          correct,
+          total: ASSESSMENT_ITEMS.length,
+          pct,
+          passed: pct >= PASS_THRESHOLD_PCT
+        };
         paint();
       });
 
@@ -97,47 +114,65 @@ export function renderAssessmentAndRevisions(container, { book = 'Mark', onBack 
         state.submittedResult = null;
         paint();
       });
-
       container.querySelector('#sq-go-revisions')?.addEventListener('click', () => {
         state.view = 'revisions';
         paint();
       });
-
       container.querySelector('#sq-ass-back')?.addEventListener('click', onBack);
       return;
     }
 
+    // ---------- REVISIONS ----------
     const dueItems = state.revisions.filter((r) => r.status === 'due');
     const doneItems = state.revisions.filter((r) => r.status === 'done');
     const shown = state.revFilter === 'done' ? doneItems : dueItems;
 
     container.innerHTML = `
-      <section class="sq-card" aria-label="Spaced Revisions">
-        <h2>Revisions (1 / 7 / 30-Day)</h2>
-        <p class="sq-muted">${dueItems.length} due today · ${doneItems.length} completed</p>
-        <div class="sq-settings-actions">
-          <button type="button" id="sq-rev-tab-due" class="sq-btn-secondary">Due (${dueItems.length})</button>
-          <button type="button" id="sq-rev-tab-done" class="sq-btn-secondary">Done (${doneItems.length})</button>
+      <div class="sq-rev sq-animate-in">
+        <header class="sq-rev-header">
+          <h1>Revisions</h1>
+          <p>${dueItems.length} due · ${doneItems.length} done · 1 / 7 / 30-day cycle</p>
+        </header>
+
+        <div class="sq-rev-tabs">
+          <button type="button" id="sq-rev-tab-due" class="sq-rev-tab ${state.revFilter === 'due' ? 'is-active' : ''}">
+            Due (${dueItems.length})
+          </button>
+          <button type="button" id="sq-rev-tab-done" class="sq-rev-tab ${state.revFilter === 'done' ? 'is-active' : ''}">
+            Done (${doneItems.length})
+          </button>
         </div>
-        ${shown.length ? shown.map((item) => `
-          <div class="sq-card">
-            <small>${item.label} · ${item.duration}</small>
-            <h3>${item.topic}</h3>
-            ${item.status === 'due'
-              ? `<button type="button" class="sq-btn-primary sq-complete-rev" data-rev-id="${item.id}">Complete Review</button>`
-              : `<span class="sq-muted">Completed ✓</span>`
-            }
-          </div>
-        `).join('') : '<p class="sq-muted">No items in this view right now.</p>'}
-        <div class="sq-settings-actions">
-          <button type="button" id="sq-back-to-check" class="sq-btn-secondary">Back to Check</button>
-          ${typeof onBack === 'function' ? '<button type="button" id="sq-rev-back" class="sq-btn-secondary">Back to Plan</button>' : ''}
+
+        <div class="sq-rev-list">
+          ${shown.length ? shown.map((item) => `
+            <div class="sq-rev-card">
+              <div class="sq-rev-card-meta">${item.label} · ${item.duration}</div>
+              <h3>${item.topic}</h3>
+              ${item.status === 'due'
+                ? `<button type="button" class="sq-btn-primary sq-complete-rev" data-rev-id="${item.id}">Complete review</button>`
+                : `<span class="sq-rev-done-label">Completed ✓</span>`
+              }
+            </div>
+          `).join('') : `
+            <p class="sq-muted" style="text-align:center;padding:24px 0;">Nothing here right now.</p>
+          `}
         </div>
-      </section>
+
+        <div class="sq-ass-actions">
+          <button type="button" id="sq-back-to-check" class="sq-btn-secondary">Chapter check</button>
+          ${typeof onBack === 'function' ? '<button type="button" id="sq-rev-back" class="sq-btn-secondary">Back</button>' : ''}
+        </div>
+      </div>
     `;
 
-    container.querySelector('#sq-rev-tab-due')?.addEventListener('click', () => { state.revFilter = 'due'; paint(); });
-    container.querySelector('#sq-rev-tab-done')?.addEventListener('click', () => { state.revFilter = 'done'; paint(); });
+    container.querySelector('#sq-rev-tab-due')?.addEventListener('click', () => {
+      state.revFilter = 'due';
+      paint();
+    });
+    container.querySelector('#sq-rev-tab-done')?.addEventListener('click', () => {
+      state.revFilter = 'done';
+      paint();
+    });
     container.querySelectorAll('.sq-complete-rev').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-rev-id');
@@ -146,7 +181,10 @@ export function renderAssessmentAndRevisions(container, { book = 'Mark', onBack 
         paint();
       });
     });
-    container.querySelector('#sq-back-to-check')?.addEventListener('click', () => { state.view = 'assessment'; paint(); });
+    container.querySelector('#sq-back-to-check')?.addEventListener('click', () => {
+      state.view = 'assessment';
+      paint();
+    });
     container.querySelector('#sq-rev-back')?.addEventListener('click', onBack);
   }
 
