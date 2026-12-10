@@ -1,49 +1,82 @@
+/**
+ * ScriptureQuest Onboarding – Batch 1
+ * Mobile-first. Emotion → data → payoff.
+ */
 import { renderMascot } from './mascot.js';
 
 const NT_BOOKS = [
-  { name: 'Matthew', chapters: 28, days: 28, pace: 'About 1 chapter a day · 28 days', tag: '', summary: 'Jesus, the promised King.' },
-  { name: 'Mark', chapters: 16, days: 16, pace: '16 days · about 5 minutes a day', tag: 'SUGGESTED FOR BEGINNERS', summary: 'Jesus in action, fast and vivid.' },
-  { name: 'Luke', chapters: 24, days: 24, pace: 'About 1 chapter a day · 24 days', tag: '', summary: 'The compassionate Saviour.' },
-  { name: 'John', chapters: 21, days: 21, pace: 'About 1 chapter a day · 21 days', tag: '', summary: 'Believe and have life.' },
-  { name: 'Acts', chapters: 28, days: 28, pace: 'About 1 chapter a day · 28 days', tag: '', summary: 'The Spirit-led church in motion.' },
-  { name: 'Romans', chapters: 16, days: 16, pace: 'About 1 chapter a day · 16 days', tag: '', summary: 'Grace, faith, and life in Christ.' },
-  { name: '1 Corinthians', chapters: 16, days: 16, pace: 'About 1 chapter a day · 16 days', tag: '', summary: 'Wisdom and love in community.' },
-  { name: '2 Corinthians', chapters: 13, days: 13, pace: 'About 1 chapter a day · 13 days', tag: '', summary: 'Strength in weakness and grace.' },
-  { name: 'Galatians', chapters: 6, days: 6, pace: 'About 1 chapter a day · 6 days', tag: '', summary: 'Freedom in the gospel of grace.' },
-  { name: 'Ephesians', chapters: 6, days: 6, pace: 'About 1 chapter a day · 6 days', tag: '', summary: 'Our identity and unity in Christ.' },
-  { name: 'Philippians', chapters: 4, days: 4, pace: 'About 1 chapter a day · 4 days', tag: '', summary: 'Joy and contentment in every season.' },
-  { name: 'Colossians', chapters: 4, days: 4, pace: 'About 1 chapter a day · 4 days', tag: '', summary: 'The supremacy of Christ.' },
-  { name: '1 Thessalonians', chapters: 5, days: 5, pace: 'About 1 chapter a day · 5 days', tag: '', summary: 'Hope, faith, and encouragement.' },
-  { name: '2 Thessalonians', chapters: 3, days: 3, pace: 'About 1 chapter a day · 3 days', tag: '', summary: 'Steadfastness until the Lord returns.' },
-  { name: '1 Timothy', chapters: 6, days: 6, pace: 'About 1 chapter a day · 6 days', tag: '', summary: 'Sound doctrine and faithful leadership.' },
-  { name: '2 Timothy', chapters: 4, days: 4, pace: 'About 1 chapter a day · 4 days', tag: '', summary: 'Guarding the truth with courage.' },
-  { name: 'Titus', chapters: 3, days: 3, pace: 'About 1 chapter a day · 3 days', tag: '', summary: 'Good works rooted in grace.' },
+  { name: 'Matthew', chapters: 28, days: 28, pace: '1 chapter a day · 28 days', tag: '', summary: 'Jesus, the promised King.' },
+  { name: 'Mark', chapters: 16, days: 16, pace: '~5 min a day · 16 days', tag: 'BEST FOR BEGINNERS', summary: 'Jesus in action — fast and vivid.' },
+  { name: 'Luke', chapters: 24, days: 24, pace: '1 chapter a day · 24 days', tag: '', summary: 'The compassionate Saviour.' },
+  { name: 'John', chapters: 21, days: 21, pace: '1 chapter a day · 21 days', tag: '', summary: 'Believe and have life.' },
+  { name: 'Acts', chapters: 28, days: 28, pace: '1 chapter a day · 28 days', tag: '', summary: 'The Spirit-led church in motion.' },
+  { name: 'Romans', chapters: 16, days: 16, pace: '1 chapter a day · 16 days', tag: '', summary: 'Grace, faith, and life in Christ.' },
+  { name: '1 Corinthians', chapters: 16, days: 16, pace: '1 chapter a day · 16 days', tag: '', summary: 'Wisdom and love in community.' },
+  { name: '2 Corinthians', chapters: 13, days: 13, pace: '1 chapter a day · 13 days', tag: '', summary: 'Strength in weakness and grace.' },
+  { name: 'Galatians', chapters: 6, days: 6, pace: '1 chapter a day · 6 days', tag: '', summary: 'Freedom in the gospel of grace.' },
+  { name: 'Ephesians', chapters: 6, days: 6, pace: '1 chapter a day · 6 days', tag: '', summary: 'Our identity and unity in Christ.' },
+  { name: 'Philippians', chapters: 4, days: 4, pace: '1 chapter a day · 4 days', tag: '', summary: 'Joy and contentment in every season.' },
+  { name: 'Colossians', chapters: 4, days: 4, pace: '1 chapter a day · 4 days', tag: '', summary: 'The supremacy of Christ.' },
+  { name: '1 Thessalonians', chapters: 5, days: 5, pace: '1 chapter a day · 5 days', tag: '', summary: 'Hope, faith, and encouragement.' },
+  { name: '2 Thessalonians', chapters: 3, days: 3, pace: '1 chapter a day · 3 days', tag: '', summary: 'Steadfastness until He returns.' },
+  { name: '1 Timothy', chapters: 6, days: 6, pace: '1 chapter a day · 6 days', tag: '', summary: 'Sound doctrine and faithful leadership.' },
+  { name: '2 Timothy', chapters: 4, days: 4, pace: '1 chapter a day · 4 days', tag: '', summary: 'Guarding the truth with courage.' },
+  { name: 'Titus', chapters: 3, days: 3, pace: '1 chapter a day · 3 days', tag: '', summary: 'Good works rooted in grace.' },
   { name: 'Philemon', chapters: 1, days: 1, pace: '1 day · short reading', tag: '', summary: 'Forgiveness and reconciliation.' },
-  { name: 'Hebrews', chapters: 13, days: 13, pace: 'About 1 chapter a day · 13 days', tag: '', summary: 'Jesus, our better high priest.' },
-  { name: 'James', chapters: 5, days: 5, pace: 'About 1 chapter a day · 5 days', tag: 'BEGINNER', summary: 'Faith that shows up.' },
-  { name: '1 Peter', chapters: 5, days: 5, pace: 'About 1 chapter a day · 5 days', tag: '', summary: 'Living hope through trials.' },
-  { name: '2 Peter', chapters: 3, days: 3, pace: 'About 1 chapter a day · 3 days', tag: '', summary: 'Growing in grace and truth.' },
-  { name: '1 John', chapters: 5, days: 5, pace: 'About 1 chapter a day · 5 days', tag: '', summary: 'Walking in light and love.' },
+  { name: 'Hebrews', chapters: 13, days: 13, pace: '1 chapter a day · 13 days', tag: '', summary: 'Jesus, our better high priest.' },
+  { name: 'James', chapters: 5, days: 5, pace: '1 chapter a day · 5 days', tag: 'BEGINNER', summary: 'Faith that shows up.' },
+  { name: '1 Peter', chapters: 5, days: 5, pace: '1 chapter a day · 5 days', tag: '', summary: 'Living hope through trials.' },
+  { name: '2 Peter', chapters: 3, days: 3, pace: '1 chapter a day · 3 days', tag: '', summary: 'Growing in grace and truth.' },
+  { name: '1 John', chapters: 5, days: 5, pace: '1 chapter a day · 5 days', tag: '', summary: 'Walking in light and love.' },
   { name: '2 John', chapters: 1, days: 1, pace: '1 day · short reading', tag: '', summary: 'Truth and love together.' },
   { name: '3 John', chapters: 1, days: 1, pace: '1 day · short reading', tag: '', summary: 'Hospitality and walking in truth.' },
-  { name: 'Jude', chapters: 1, days: 1, pace: '1 day · short reading', tag: '', summary: 'Contending earnestly for the faith.' },
-  { name: 'Revelation', chapters: 22, days: 22, pace: 'About 1 chapter a day · 22 days', tag: '', summary: 'Christ’s victory and new creation.' }
+  { name: 'Jude', chapters: 1, days: 1, pace: '1 day · short reading', tag: '', summary: 'Contending for the faith.' },
+  { name: 'Revelation', chapters: 22, days: 22, pace: '1 chapter a day · 22 days', tag: '', summary: 'Christ’s victory and new creation.' }
 ];
 
 const GOALS = [
-  { id: 'habit', title: 'Build a daily Bible habit', desc: 'A few minutes, every single day.', icon: '🔥' },
-  { id: 'deep', title: 'Study a Bible book deeply', desc: 'One book at a time, at your pace.', icon: '📖' },
-  { id: 'quiz', title: 'Test my Scripture knowledge', desc: 'Daily quizzes that make it stick.', icon: '🎯' },
-  { id: 'community', title: 'Grow with a Bible community', desc: 'Share and learn alongside others.', icon: '🤝' }
+  {
+    id: 'habit',
+    title: 'Build a daily habit',
+    desc: 'A few minutes that become part of your life.',
+    icon: '🔥'
+  },
+  {
+    id: 'deep',
+    title: 'Go deep in one book',
+    desc: 'Really understand it, not just finish it.',
+    icon: '📖'
+  },
+  {
+    id: 'quiz',
+    title: 'Remember what I read',
+    desc: 'Quizzes and review that make Scripture stick.',
+    icon: '🎯'
+  },
+  {
+    id: 'community',
+    title: 'Grow with others',
+    desc: 'Accountability and shared insight.',
+    icon: '🤝'
+  }
 ];
 
 const PROMISES = [
-  { id: 'daily_verse', label: "I'll read my Bible a little each day" },
-  { id: 'steady_study', label: "I'll show up for steady study on ScriptureQuest" },
-  { id: 'pray_reflect', label: "I'll take time to pray and reflect on what I read" }
+  { id: 'daily_verse', label: "I'll read a little each day" },
+  { id: 'steady_study', label: "I'll show up for steady study" },
+  { id: 'pray_reflect', label: "I'll pause to pray and reflect" }
 ];
 
+const GOAL_LABELS = {
+  habit: 'Daily habit',
+  deep: 'Deep study',
+  quiz: 'Remember more',
+  community: 'Grow together'
+};
+
 export const ONBOARDING_KEY = 'sq_v2_onboarding_profile';
+
+const CHECK_SVG = `<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.5l2.8 2.8L10 3"/></svg>`;
 
 export function getOnboardingProfile() {
   try {
@@ -61,13 +94,15 @@ export function getOnboardingProfile() {
 export function renderOnboardingWizard(container, { onComplete } = {}) {
   if (!container) return;
 
+  const existing = getOnboardingProfile();
+
   const state = {
-    step: 1,
-    goals: new Set(getOnboardingProfile().goals || ['habit']),
-    monthlyBook: getOnboardingProfile().monthlyBook || 'Mark',
-    promises: new Set(getOnboardingProfile().promises || ['daily_verse']),
+    step: 0, // 0 = hook, 1 = goals, 2 = book, 3 = promises, 4 = payoff
+    goals: new Set(existing.goals || ['habit']),
+    monthlyBook: existing.monthlyBook || 'Mark',
+    promises: new Set(existing.promises || ['daily_verse']),
     search: '',
-    sortBy: 'bible'
+    sortBy: 'bible' // 'bible' | 'short'
   };
 
   function saveAndFinish() {
@@ -81,184 +116,281 @@ export function renderOnboardingWizard(container, { onComplete } = {}) {
     if (typeof onComplete === 'function') onComplete(profile);
   }
 
-  function progressBar(step) {
-    const pct = (step / 3) * 100;
+  function progressPct() {
+    // step 0 has no bar, 1–3 show progress, 4 is final
+    if (state.step === 0) return 0;
+    if (state.step === 4) return 100;
+    return (state.step / 3) * 100;
+  }
+
+  function progressBar() {
+    if (state.step === 0 || state.step === 4) return '';
     return `
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
-        <button type="button" class="sq-btn-ghost" id="sq-onb-back" style="${step === 1 ? 'visibility:hidden' : ''}">←</button>
-        <div class="sq-progress" style="flex:1;height:5px;">
-          <span style="width:${pct}%"></span>
+      <div class="sq-onb-progress">
+        <button type="button" class="sq-onb-back" id="sq-onb-back" aria-label="Back">←</button>
+        <div class="sq-onb-progress-track">
+          <div class="sq-onb-progress-fill" style="width:${progressPct()}%"></div>
         </div>
-        <button type="button" class="sq-btn-ghost" id="sq-onb-skip" style="font-size:0.82rem;color:var(--sq-text-muted);">Skip</button>
+        <button type="button" class="sq-onb-skip" id="sq-onb-skip">Skip</button>
       </div>
     `;
   }
 
   function paint() {
-    // ===== STEP 1: Goals =====
-    if (state.step === 1) {
-      container.innerHTML = `
-        <div class="sq-animate-in" style="max-width:480px;margin:0 auto;padding:8px 4px 40px;">
-          ${progressBar(1)}
-          <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;">
-            ${renderMascot({ size: 56 })}
-            <span class="sq-muted" style="font-size:0.85rem;">Pick as many as you like.</span>
-          </div>
-          <h2 style="font-size:1.45rem;margin:4px 0 6px;letter-spacing:-0.02em;">What are you here for?</h2>
-          <p class="sq-muted" style="margin-bottom:18px;">You can change this anytime in Profile.</p>
+    container.innerHTML = '';
+    const root = document.createElement('div');
+    root.className = 'sq-onb';
+    container.appendChild(root);
 
-          <div class="sq-goals-list">
-            ${GOALS.map((g) => `
-              <label class="sq-toggle-row ${state.goals.has(g.id) ? 'is-selected' : ''}" data-goal-row="${g.id}">
-                <input type="checkbox" data-goal="${g.id}" ${state.goals.has(g.id) ? 'checked' : ''} />
-                <span style="flex:1;">
-                  <strong style="display:flex;align-items:center;gap:8px;">
-                    <span style="font-size:1.1rem;">${g.icon}</span> ${g.title}
-                  </strong>
-                  <small class="sq-muted" style="display:block;margin-top:3px;">${g.desc}</small>
-                </span>
-              </label>
-            `).join('')}
-          </div>
+    const inner = document.createElement('div');
+    inner.className = 'sq-onb-inner sq-animate-in';
+    root.appendChild(inner);
 
-          <div class="sq-settings-actions" style="margin-top:24px;">
-            <button type="button" id="sq-onb-step1-next" class="sq-btn-primary" style="width:100%;padding:14px;">Continue</button>
+    // ---------- STEP 0: Hook ----------
+    if (state.step === 0) {
+      inner.innerHTML = `
+        <div class="sq-onb-hero">
+          <div class="sq-onb-hero-visual">
+            ${renderMascot({ size: 140, mood: 'happy' })}
           </div>
+          <h1>Build a Bible habit that actually sticks</h1>
+          <p>A few minutes a day. Real understanding. No guilt, just progress.</p>
+        </div>
+        <div class="sq-onb-actions">
+          <button type="button" class="sq-btn-primary" id="sq-onb-start">Let’s begin</button>
         </div>
       `;
-
-      container.querySelectorAll('[data-goal]').forEach((cb) => {
-        cb.addEventListener('change', () => {
-          const id = cb.getAttribute('data-goal');
-          if (cb.checked) state.goals.add(id);
-          else state.goals.delete(id);
-          paint();
-        });
+      inner.querySelector('#sq-onb-start')?.addEventListener('click', () => {
+        state.step = 1;
+        paint();
       });
-      container.querySelector('#sq-onb-step1-next')?.addEventListener('click', () => { state.step = 2; paint(); });
-      container.querySelector('#sq-onb-skip')?.addEventListener('click', () => { state.step = 2; paint(); });
       return;
     }
 
-    // ===== STEP 2: Choose a book =====
-    if (state.step === 2) {
-      const filtered = NT_BOOKS.filter((b) =>
-        b.name.toLowerCase().includes(state.search.toLowerCase()) ||
-        b.summary.toLowerCase().includes(state.search.toLowerCase())
-      );
-      const list = state.sortBy === 'chapters'
-        ? [...filtered].sort((a, b) => a.chapters - b.chapters)
-        : filtered;
-
-      container.innerHTML = `
-        <div class="sq-animate-in" style="max-width:520px;margin:0 auto;padding:8px 4px 40px;">
-          ${progressBar(2)}
-          <h2 style="font-size:1.35rem;margin:4px 0 6px;letter-spacing:-0.02em;">Which book of the Bible would you like to study this month?</h2>
-          <p class="sq-muted" style="margin-bottom:16px;">Start with the New Testament. You can switch later.</p>
-
-          <div style="display:flex;gap:10px;margin-bottom:14px;align-items:center;">
-            <div class="sq-field" style="flex:1;margin:0;">
-              <input type="search" id="sq-nt-search" placeholder="Search 27 books" value="${state.search}" />
-            </div>
-            <button type="button" id="sq-nt-sort-toggle" class="sq-btn-secondary" style="white-space:nowrap;padding:11px 14px;">
-              ${state.sortBy === 'bible' ? 'Bible order' : 'Shortest first'}
-            </button>
-          </div>
-
-          <div class="sq-nt-list">
-            ${list.map((b) => `
-              <label class="sq-book-card ${state.monthlyBook === b.name ? 'is-selected' : ''}" data-book="${b.name}">
-                <div style="flex:1;">
-                  <div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;">
-                    <strong style="font-size:1.05rem;">${b.name}</strong>
-                    ${b.tag ? `<span class="sq-book-tag">${b.tag}</span>` : ''}
-                  </div>
-                  <div class="sq-book-meta">${b.summary}</div>
-                  <div class="sq-book-meta" style="margin-top:2px;">${b.pace} · ${b.chapters} CH</div>
-                </div>
-                <div style="min-width:22px;text-align:center;padding-top:2px;">
-                  ${state.monthlyBook === b.name
-                    ? `<span style="display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--sq-gradient-primary);color:#fff;align-items:center;justify-content:center;font-size:0.75rem;">✓</span>`
-                    : `<span style="display:inline-block;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--sq-border-subtle);"></span>`}
-                </div>
-              </label>
-            `).join('')}
-          </div>
-
-          <div class="sq-settings-actions" style="margin-top:22px;flex-direction:column;">
-            <button type="button" id="sq-onb-step2-next" class="sq-btn-primary" style="width:100%;padding:14px;">Continue</button>
-            <button type="button" id="sq-onb-step2-later" class="sq-btn-secondary" style="width:100%;">Choose later</button>
-          </div>
+    // ---------- STEP 1: Goals ----------
+    if (state.step === 1) {
+      inner.innerHTML = `
+        ${progressBar()}
+        <div class="sq-onb-header">
+          <h2>What do you want most right now?</h2>
+          <p>Pick one or more. You can change this later.</p>
+        </div>
+        <div class="sq-onb-goals">
+          ${GOALS.map((g) => `
+            <label class="sq-onb-goal ${state.goals.has(g.id) ? 'is-selected' : ''}" data-goal="${g.id}">
+              <input type="checkbox" ${state.goals.has(g.id) ? 'checked' : ''} />
+              <div class="sq-onb-goal-icon">${g.icon}</div>
+              <div class="sq-onb-goal-body">
+                <div class="sq-onb-goal-title">${g.title}</div>
+                <div class="sq-onb-goal-desc">${g.desc}</div>
+              </div>
+              <div class="sq-onb-goal-check">${CHECK_SVG}</div>
+            </label>
+          `).join('')}
+        </div>
+        <div class="sq-onb-actions">
+          <button type="button" class="sq-btn-primary" id="sq-onb-next">Continue</button>
         </div>
       `;
 
-      container.querySelector('#sq-onb-back')?.addEventListener('click', () => { state.step = 1; paint(); });
-      container.querySelector('#sq-onb-skip')?.addEventListener('click', () => { state.step = 3; paint(); });
-      container.querySelector('#sq-nt-search')?.addEventListener('input', (e) => {
+      inner.querySelectorAll('[data-goal]').forEach((row) => {
+        row.addEventListener('click', (e) => {
+          e.preventDefault();
+          const id = row.getAttribute('data-goal');
+          if (state.goals.has(id)) state.goals.delete(id);
+          else state.goals.add(id);
+          if (state.goals.size === 0) state.goals.add('habit');
+          paint();
+        });
+      });
+
+      inner.querySelector('#sq-onb-next')?.addEventListener('click', () => {
+        state.step = 2;
+        paint();
+      });
+      inner.querySelector('#sq-onb-back')?.addEventListener('click', () => {
+        state.step = 0;
+        paint();
+      });
+      inner.querySelector('#sq-onb-skip')?.addEventListener('click', () => {
+        state.step = 2;
+        paint();
+      });
+      return;
+    }
+
+    // ---------- STEP 2: Book ----------
+    if (state.step === 2) {
+      let list = NT_BOOKS.filter((b) =>
+        b.name.toLowerCase().includes(state.search.toLowerCase()) ||
+        b.summary.toLowerCase().includes(state.search.toLowerCase())
+      );
+      if (state.sortBy === 'short') {
+        list = [...list].sort((a, b) => a.chapters - b.chapters);
+      }
+
+      inner.innerHTML = `
+        ${progressBar()}
+        <div class="sq-onb-header">
+          <h2>Which book will you start with?</h2>
+          <p>New Testament first. You can switch anytime.</p>
+        </div>
+        <div class="sq-onb-search-row">
+          <input type="search" class="sq-onb-search" id="sq-onb-search" placeholder="Search books" value="${state.search}" autocomplete="off" />
+          <button type="button" class="sq-onb-sort" id="sq-onb-sort">
+            ${state.sortBy === 'bible' ? 'Bible order' : 'Shortest'}
+          </button>
+        </div>
+        <div class="sq-onb-books" id="sq-onb-books">
+          ${list.map((b) => `
+            <div class="sq-onb-book ${state.monthlyBook === b.name ? 'is-selected' : ''}" data-book="${b.name}">
+              <div class="sq-onb-book-main">
+                <div class="sq-onb-book-name">
+                  ${b.name}
+                  ${b.tag ? `<span class="sq-onb-book-tag">${b.tag}</span>` : ''}
+                </div>
+                <div class="sq-onb-book-meta">${b.summary}</div>
+                <div class="sq-onb-book-meta">${b.pace} · ${b.chapters} ch</div>
+              </div>
+              <div class="sq-onb-book-radio">${CHECK_SVG}</div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="sq-onb-actions">
+          <button type="button" class="sq-btn-primary" id="sq-onb-next">Continue</button>
+          <button type="button" class="sq-btn-secondary" id="sq-onb-later">Choose later</button>
+        </div>
+      `;
+
+      const searchEl = inner.querySelector('#sq-onb-search');
+      searchEl?.addEventListener('input', (e) => {
         state.search = e.target.value;
         paint();
-        // restore focus + cursor
-        const input = container.querySelector('#sq-nt-search');
-        if (input) {
-          input.focus();
-          input.setSelectionRange(input.value.length, input.value.length);
-        }
+        requestAnimationFrame(() => {
+          const input = container.querySelector('#sq-onb-search');
+          if (input) {
+            input.focus();
+            input.setSelectionRange(input.value.length, input.value.length);
+          }
+        });
       });
-      container.querySelector('#sq-nt-sort-toggle')?.addEventListener('click', () => {
-        state.sortBy = state.sortBy === 'bible' ? 'chapters' : 'bible';
+
+      inner.querySelector('#sq-onb-sort')?.addEventListener('click', () => {
+        state.sortBy = state.sortBy === 'bible' ? 'short' : 'bible';
         paint();
       });
-      container.querySelectorAll('[data-book]').forEach((row) => {
+
+      inner.querySelectorAll('[data-book]').forEach((row) => {
         row.addEventListener('click', () => {
           state.monthlyBook = row.getAttribute('data-book');
           paint();
         });
       });
-      container.querySelector('#sq-onb-step2-next')?.addEventListener('click', () => { state.step = 3; paint(); });
-      container.querySelector('#sq-onb-step2-later')?.addEventListener('click', () => { state.step = 3; paint(); });
+
+      inner.querySelector('#sq-onb-next')?.addEventListener('click', () => {
+        state.step = 3;
+        paint();
+      });
+      inner.querySelector('#sq-onb-later')?.addEventListener('click', () => {
+        state.monthlyBook = 'Mark';
+        state.step = 3;
+        paint();
+      });
+      inner.querySelector('#sq-onb-back')?.addEventListener('click', () => {
+        state.step = 1;
+        paint();
+      });
+      inner.querySelector('#sq-onb-skip')?.addEventListener('click', () => {
+        state.step = 3;
+        paint();
+      });
       return;
     }
 
-    // ===== STEP 3: Promises =====
-    container.innerHTML = `
-      <div class="sq-animate-in" style="max-width:480px;margin:0 auto;padding:8px 4px 40px;">
-        ${progressBar(3)}
-        <div style="text-align:center;margin:12px 0 20px;">
+    // ---------- STEP 3: Promises ----------
+    if (state.step === 3) {
+      inner.innerHTML = `
+        ${progressBar()}
+        <div style="text-align:center;padding:8px 0 16px;">
           ${renderMascot({ size: 88, mood: 'proud' })}
         </div>
-        <h2 style="font-size:1.4rem;text-align:center;margin:4px 0 6px;letter-spacing:-0.02em;">Make it yours.</h2>
-        <p class="sq-muted" style="text-align:center;margin-bottom:22px;">A small promise to yourself. Tick what feels right.</p>
-
-        <div>
+        <div class="sq-onb-header" style="text-align:center;">
+          <h2>A quiet promise to yourself</h2>
+          <p>Tick what feels right. No one else sees this.</p>
+        </div>
+        <div class="sq-onb-promises">
           ${PROMISES.map((p) => `
-            <label class="sq-toggle-row ${state.promises.has(p.id) ? 'is-selected' : ''}">
-              <input type="checkbox" data-promise="${p.id}" ${state.promises.has(p.id) ? 'checked' : ''} />
-              <span style="flex:1;font-weight:500;">${p.label}</span>
+            <label class="sq-onb-promise ${state.promises.has(p.id) ? 'is-selected' : ''}" data-promise="${p.id}">
+              <input type="checkbox" ${state.promises.has(p.id) ? 'checked' : ''} />
+              <span class="sq-onb-promise-label">${p.label}</span>
+              <div class="sq-onb-promise-check">${CHECK_SVG}</div>
             </label>
           `).join('')}
         </div>
-
-        <p class="sq-muted" style="text-align:center;font-size:0.8rem;margin-top:16px;">
-          🔒 No one else sees this.
-        </p>
-
-        <div class="sq-settings-actions" style="margin-top:24px;">
-          <button type="button" id="sq-onb-finish" class="sq-btn-primary" style="width:100%;padding:14px;">I'm ready 🙌</button>
+        <p class="sq-onb-private">Private · only for you</p>
+        <div class="sq-onb-actions">
+          <button type="button" class="sq-btn-primary" id="sq-onb-next">See my plan</button>
         </div>
+      `;
+
+      inner.querySelectorAll('[data-promise]').forEach((row) => {
+        row.addEventListener('click', (e) => {
+          e.preventDefault();
+          const id = row.getAttribute('data-promise');
+          if (state.promises.has(id)) state.promises.delete(id);
+          else state.promises.add(id);
+          paint();
+        });
+      });
+
+      inner.querySelector('#sq-onb-next')?.addEventListener('click', () => {
+        state.step = 4;
+        paint();
+      });
+      inner.querySelector('#sq-onb-back')?.addEventListener('click', () => {
+        state.step = 2;
+        paint();
+      });
+      inner.querySelector('#sq-onb-skip')?.addEventListener('click', () => {
+        state.step = 4;
+        paint();
+      });
+      return;
+    }
+
+    // ---------- STEP 4: Payoff ----------
+    const book = NT_BOOKS.find((b) => b.name === state.monthlyBook) || NT_BOOKS[1];
+    const goalChips = Array.from(state.goals)
+      .map((id) => GOAL_LABELS[id] || id)
+      .filter(Boolean);
+
+    inner.innerHTML = `
+      <div class="sq-onb-payoff">
+        <div class="sq-onb-payoff-visual">
+          ${renderMascot({ size: 100, mood: 'proud' })}
+        </div>
+        <h2>Your plan is ready</h2>
+        <p>We’ve shaped the first days around what you chose.</p>
+
+        <div class="sq-onb-plan-card">
+          <div class="sq-onb-plan-label">This month</div>
+          <div class="sq-onb-plan-book">${book.name}</div>
+          <div class="sq-onb-plan-meta">${book.pace} · ${book.chapters} chapters</div>
+          ${goalChips.length ? `
+            <div class="sq-onb-plan-goals">
+              ${goalChips.map((c) => `<span class="sq-onb-plan-chip">${c}</span>`).join('')}
+            </div>
+          ` : ''}
+        </div>
+      </div>
+      <div class="sq-onb-actions">
+        <button type="button" class="sq-btn-primary" id="sq-onb-finish">Start Day 1</button>
       </div>
     `;
 
-    container.querySelector('#sq-onb-back')?.addEventListener('click', () => { state.step = 2; paint(); });
-    container.querySelector('#sq-onb-skip')?.addEventListener('click', () => saveAndFinish());
-    container.querySelectorAll('[data-promise]').forEach((cb) => {
-      cb.addEventListener('change', () => {
-        const id = cb.getAttribute('data-promise');
-        if (cb.checked) state.promises.add(id);
-        else state.promises.delete(id);
-        paint();
-      });
+    inner.querySelector('#sq-onb-finish')?.addEventListener('click', () => {
+      saveAndFinish();
     });
-    container.querySelector('#sq-onb-finish')?.addEventListener('click', () => saveAndFinish());
   }
 
   paint();
