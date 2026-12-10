@@ -1,6 +1,13 @@
+// Single source for all v2 styles. Order matters: tokens first, then legacy fixes, then screens.
+import '../styles/tokens-v2.css';
 import '../styles/v2-fixes.css';
+import '../styles/shell-home-v2.css';
+import '../styles/onboarding-v2.css';
+import '../styles/learn-v2.css';
+import '../styles/quiz-v2.css';
 import { MASCOT_COPY, renderMascot } from './mascot.js';
 import { getOnboardingProfile } from './onboarding-v2.js';
+import { setTheme, getCurrentTheme } from './services/theme.service.js';
 
 const STORAGE_KEYS = {
   theme: 'sq_v2_theme',
@@ -291,10 +298,37 @@ function showNudgeOnce() {
   toast(getNextRotatingNudge(), { duration: 3200 });
 }
 
-function applyTheme(theme) {
-  const resolved = theme || 'light';
-  localStorage.setItem(STORAGE_KEYS.theme, resolved);
-  document.documentElement.setAttribute('data-sq-theme', resolved);
+// Theme: the v1 theme service owns light / dark / system (data-theme on <html>, synced to Firestore).
+// v2 only adds the "sepia" reading tone on top of light, stored as data-sq-tone.
+const BASE_THEMES = ['light', 'dark', 'system'];
+
+function applyTone(tone) {
+  const root = document.documentElement;
+  if (tone === 'sepia') {
+    root.setAttribute('data-sq-tone', 'sepia');
+    localStorage.setItem(STORAGE_KEYS.theme, 'sepia');
+  } else {
+    root.removeAttribute('data-sq-tone');
+    localStorage.removeItem(STORAGE_KEYS.theme);
+  }
+}
+
+function applyTheme(choice) {
+  const next = choice || 'light';
+  if (next === 'sepia') {
+    applyTone('sepia');
+    Promise.resolve(setTheme('light')).catch(() => {});
+    return;
+  }
+  applyTone(null);
+  Promise.resolve(setTheme(BASE_THEMES.includes(next) ? next : 'light')).catch(() => {});
+}
+
+function getThemeChoice() {
+  if (document.documentElement.getAttribute('data-sq-tone') === 'sepia') return 'sepia';
+  const current = getCurrentTheme?.()?.current;
+  if (BASE_THEMES.includes(current)) return current;
+  return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
 }
 
 export function setImmersive(on) {
@@ -322,7 +356,7 @@ function renderNavBar(activeTab) {
 }
 
 function renderSettingsDrawer() {
-  const theme = localStorage.getItem(STORAGE_KEYS.theme) || 'light';
+  const theme = getThemeChoice();
   const notifications = localStorage.getItem(STORAGE_KEYS.notifications) !== 'false';
   const phoneNumber = localStorage.getItem(STORAGE_KEYS.phoneNumber) || '';
   const networkProvider = localStorage.getItem(STORAGE_KEYS.networkProvider) || '';
@@ -344,6 +378,7 @@ function renderSettingsDrawer() {
             <option value="light" ${theme === 'light' ? 'selected' : ''}>Light</option>
             <option value="sepia" ${theme === 'sepia' ? 'selected' : ''}>Sepia</option>
             <option value="dark" ${theme === 'dark' ? 'selected' : ''}>Dark</option>
+            <option value="system" ${theme === 'system' ? 'selected' : ''}>Match device</option>
           </select>
         </label>
         <label class="sq-toggle-row">
@@ -413,7 +448,8 @@ export function syncPhaseAShellState(activeScreen = 'home', { immersive = false 
 let keyboardListenersBound = false;
 
 export function initPhaseAShell({ navigate } = {}) {
-  applyTheme(localStorage.getItem(STORAGE_KEYS.theme) || 'light');
+  // Restore only the v2 sepia tone here; light/dark/system is restored by the v1 theme service on boot.
+  if (localStorage.getItem(STORAGE_KEYS.theme) === 'sepia') applyTone('sepia');
   purgeLegacyChallengeAndPathArtifacts();
 
   const root = document.getElementById('sq-v2-shell-root') || document.body;
