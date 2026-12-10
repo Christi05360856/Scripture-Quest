@@ -3,11 +3,11 @@
  *
  * Real data only: leaderboardWeekly/{week}/entries via leaderboard.service (live listener,
  * cache-first paint). Entry shape: { userId, displayName, points, level, streak }.
- * Layout: standing card → podium (top 3 + prizes) → ranked list.
+ * Layout: standing card → podium (top 3) → ranked list. (No prizes in v2.)
  */
 import { getCurrentUser, getLeaderboardCache } from './state/store.js';
 import { subscribeLeaderboard, unsubscribeLeaderboard } from './services/leaderboard.service.js';
-import { WEEKLY_REWARDS, LEADERBOARD_MAX_DISPLAY } from './utils/constants.js';
+import { LEADERBOARD_MAX_DISPLAY } from './utils/constants.js';
 import { getNextWeekStart, ensureWeekEpochLoaded } from './utils/week.js';
 import { renderMascot } from './mascot.js';
 import { escapeHTML } from './shell.js';
@@ -97,7 +97,6 @@ export function renderLeaderboardScreen(container, { navigate, onChallenge } = {
       line = `${num(gap)} XP to pass ${escapeHTML(above.displayName || 'the next player')}`;
       pct = above.points > 0 ? Math.max(4, Math.min(100, Math.round((me.points / above.points) * 100))) : 4;
     }
-    const prize = WEEKLY_REWARDS.find((r) => r.rank === rank);
     return `
       <section class="sq-lb-stand sq-lb-in">
         <div class="sq-lb-stand-top">
@@ -105,7 +104,7 @@ export function renderLeaderboardScreen(container, { navigate, onChallenge } = {
           <div class="sq-lb-stand-xp"><small>This week</small><strong>${num(me.points)} XP</strong></div>
         </div>
         <div class="sq-lb-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div>
-        <p class="sq-lb-stand-line">${prize ? `${prize.medal} Prize spot: ${prize.reward}. ` : ''}${line}</p>
+        <p class="sq-lb-stand-line">${rank <= 3 ? `${MEDALS[rank - 1]} You’re on the podium. ` : ''}${line}</p>
       </section>`;
   }
 
@@ -115,10 +114,9 @@ export function renderLeaderboardScreen(container, { navigate, onChallenge } = {
       <ol class="sq-lb-podium sq-lb-in" style="--d:1" aria-label="Top three this week">
         ${slots.map((i) => {
           const e = entries[i];
-          const prize = WEEKLY_REWARDS[i];
           if (!e) {
             return `<li class="sq-lb-pod pos-${i + 1} is-open"><span class="sq-lb-av lg is-open" aria-hidden="true">?</span>
-              <strong>Open spot</strong><span class="sq-lb-pts">Win ${prize.reward}</span><div class="sq-lb-block">${i + 1}</div></li>`;
+              <strong>Open spot</strong><span class="sq-lb-pts">Up for grabs</span><div class="sq-lb-block">${i + 1}</div></li>`;
           }
           const mine = e.userId === myId();
           return `<li class="sq-lb-pod pos-${i + 1} ${mine ? 'is-me' : ''}">
@@ -126,7 +124,6 @@ export function renderLeaderboardScreen(container, { navigate, onChallenge } = {
             ${avatar(e, i === 0 ? 'xl' : 'lg')}
             <strong>${escapeHTML(e.displayName || 'Anonymous')}${mine ? ' <em class="sq-lb-you">You</em>' : ''}</strong>
             <span class="sq-lb-pts">${num(e.points)} XP</span>
-            <small class="sq-lb-prize">Wins ${prize.reward}</small>
             <div class="sq-lb-block">${i + 1}</div>
           </li>`;
         }).join('')}
@@ -184,7 +181,7 @@ export function renderLeaderboardScreen(container, { navigate, onChallenge } = {
         <section class="sq-lb-empty sq-lb-in">
           ${renderMascot({ size: 110, mood: 'sleepy' })}
           <h2>No scores yet this week</h2>
-          <p>Be the first on the board — finish a quiz to claim the top spot and a weekly prize.</p>
+          <p>Be the first on the board — finish a quiz to claim the top spot.</p>
           <button type="button" class="sq-btn-primary" id="sq-lb-go-quiz">Take a quiz</button>
         </section>`;
     } else {

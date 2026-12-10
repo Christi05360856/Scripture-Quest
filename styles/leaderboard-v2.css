@@ -93,7 +93,6 @@
   font-weight: var(--sq-weight-bold);
 }
 .sq-lb-pts { margin-top: 2px; color: var(--sq-text-secondary); font-size: var(--sq-text-sm); font-weight: var(--sq-weight-semibold); font-variant-numeric: tabular-nums; }
-.sq-lb-prize { margin-top: 2px; color: var(--sq-warning); font-size: 0.6875rem; font-weight: var(--sq-weight-bold); }
 .sq-lb-block {
   width: 100%;
   margin-top: var(--sq-space-2);
