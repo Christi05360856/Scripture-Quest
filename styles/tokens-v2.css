@@ -71,7 +71,7 @@
   --sq-shadow-primary: 0 8px 20px rgba(29, 78, 216, 0.28);
 
   /* ---------- Typography ---------- */
-  --sq-font: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --sq-font: Nunito, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --sq-text-xs: 0.75rem;
   --sq-text-sm: 0.8125rem;
   --sq-text-base: 0.9375rem;
