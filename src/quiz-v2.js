@@ -200,7 +200,7 @@ export function renderDailyQuizRunner(container, { onFinish } = {}) {
 
         <div class="sq-lobby-actions sq-reveal" style="--i:3">
           <button type="button" class="sq-btn-primary" id="sq-quiz-start">${resume ? 'Resume quiz' : 'Start quiz'}</button>
-          <button type="button" class="sq-btn-ghost" id="sq-quiz-home">Not now</button>
+          <button type="button" class="sq-q-ghost" id="sq-quiz-home">Not now</button>
         </div>
         <p class="sq-inline-error sq-hidden" id="sq-lobby-error" role="alert"></p>
       </div>`, 'lobby');
@@ -362,7 +362,7 @@ export function renderDailyQuizRunner(container, { onFinish } = {}) {
       const label = INSTANT_FEEDBACK_AVAILABLE ? 'Check answer' : (last ? 'Finish quiz' : 'Next');
       foot.innerHTML = `
         <button type="button" class="sq-btn-primary" id="sq-q-next" ${has ? '' : 'disabled'}>${has ? label : 'Choose an answer'}</button>
-        ${last ? '' : '<button type="button" class="sq-btn-ghost" id="sq-q-skip">Skip</button>'}`;
+        ${last ? '' : '<button type="button" class="sq-q-ghost" id="sq-q-skip">Skip</button>'}`;
     }
     foot.querySelector('#sq-q-next')?.addEventListener('click', onNext);
     foot.querySelector('#sq-q-skip')?.addEventListener('click', onSkip);
@@ -434,9 +434,9 @@ export function renderDailyQuizRunner(container, { onFinish } = {}) {
     openSheet(`
       <h3 class="sq-sheet-title">Leave the quiz?</h3>
       <p class="sq-sheet-text">Your answers are saved, but the clock keeps running. You can resume from the quiz tab until time runs out.</p>
-      <div class="sq-sheet-actions">
+      <div class="sq-q-sheet-actions">
         <button type="button" class="sq-btn-primary" id="sq-leave-stay">Keep going</button>
-        <button type="button" class="sq-btn-ghost sq-btn-ghost--danger" id="sq-leave-go">Leave quiz</button>
+        <button type="button" class="sq-q-ghost sq-q-ghost--danger" id="sq-leave-go">Leave quiz</button>
       </div>`, {
       onMount: (sheet) => {
         sheet.querySelector('#sq-leave-stay')?.addEventListener('click', closeSheet);
@@ -483,7 +483,7 @@ export function renderDailyQuizRunner(container, { onFinish } = {}) {
         <p class="sq-lobby-sub">${escapeHTML(message)}</p>
         <div class="sq-lobby-actions">
           ${retry ? '<button type="button" class="sq-btn-primary" id="sq-err-retry">Try again</button>' : ''}
-          <button type="button" class="sq-btn-ghost" id="sq-err-home">Back to home</button>
+          <button type="button" class="sq-q-ghost" id="sq-err-home">Back to home</button>
         </div>
       </div>`, 'error');
     container.querySelector('#sq-err-retry')?.addEventListener('click', retry || (() => {}));

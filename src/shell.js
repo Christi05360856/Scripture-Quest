@@ -5,6 +5,8 @@ import '../styles/shell-home-v2.css';
 import '../styles/onboarding-v2.css';
 import '../styles/learn-v2.css';
 import '../styles/quiz-v2.css';
+import '../styles/home-v2.css';
+import '../styles/leaderboard-v2.css';
 import { MASCOT_COPY, renderMascot } from './mascot.js';
 import { getOnboardingProfile } from './onboarding-v2.js';
 import { setTheme, getCurrentTheme } from './services/theme.service.js';

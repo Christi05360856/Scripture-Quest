@@ -1,36 +1,51 @@
 /**
- * ScriptureQuest Home – Batch 2
- * Mobile-first daily ritual screen.
+ * ScriptureQuest v2 — Home
+ *
+ * Real data: userStats (streak, XP, level) from the store, today's quiz status via the
+ * quiz data layer, weekly rank from the leaderboard cache, reading progress from the shell.
+ * Paints immediately from what is available, then fills in async data without re-animating.
  */
 import { renderMascot } from './mascot.js';
 import {
-  getProfile,
-  getReadingSummary,
-  openNotifications,
-  openStreakSheet,
-  refreshBellDots,
-  escapeHTML
+  getReadingSummary, openNotifications, openStreakSheet, refreshBellDots, escapeHTML
 } from './shell.js';
+import { getCurrentUser, getUserProfile, getUserStats, subscribe, getLeaderboardCache } from './state/store.js';
+import { fetchLeaderboard, getUserRank } from './services/leaderboard.service.js';
+import { loadLobbyState } from './quiz-data-v2.js';
+import { MAX_QUIZZES_PER_DAY } from './utils/constants.js';
+import { getWeekEnd } from './leaderboard-v2.js';
 
-const BELL = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>`;
+const BELL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>';
+const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
-function getGreeting() {
+const num = (n) => Number(n || 0).toLocaleString();
+
+function greeting() {
   const h = new Date().getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 17) return 'Good afternoon';
-  return 'Good evening';
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }
 
-function isOnline() {
-  return typeof navigator !== 'undefined' ? navigator.onLine : true;
+function firstNameOf(user, profile) {
+  const full = profile?.displayName || user?.displayName || '';
+  return String(full).trim().split(/\s+/)[0] || '';
 }
 
-export function renderHomeDashboard(container, {
-  navigate,
-  streak = 7,
-  xp = 1240,
-  offline = !isOnline()
-} = {}) {
+function untilMidnight() {
+  const n = new Date();
+  const end = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1);
+  const m = Math.max(1, Math.floor((end - n) / 60000));
+  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
+}
+
+function weekLeft() {
+  const m = Math.max(1, Math.floor((getWeekEnd() - Date.now()) / 60000));
+  const d = Math.floor(m / 1440);
+  const h = Math.floor((m % 1440) / 60);
+  return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m % 60}m` : `${m}m`;
+}
+
+export function renderHomeDashboard(container, { navigate, offline = (typeof navigator !== 'undefined' ? !navigator.onLine : false) } = {}) {
   if (!container) return;
 
   const go = (screen, params) => {
@@ -38,103 +53,193 @@ export function renderHomeDashboard(container, {
     else if (typeof window.showScreen === 'function') window.showScreen(screen);
   };
 
-  const profile = getProfile();
-  const firstName = (profile.name || 'Friend').split(' ')[0];
+  const S = { limit: null, resume: null, rank: null, entry: null, aboveGap: null, loaded: false, first: true };
+  const alive = () => container.isConnected && container.querySelector('[data-sq-hm]');
+  let unsub = null;
 
-  // ---------- Offline ----------
+  /* ------------------------------------------------ offline */
   if (offline) {
     container.innerHTML = `
-      <div id="sq-home-v2" class="sq-home-v2 sq-animate-in">
-        <div class="sq-offline-banner" style="margin:-12px -16px 16px;border-radius:0;">
-          You're offline. Some features are limited.
+      <div class="sq-hm sq-hm-offline" data-sq-hm>
+        <div class="sq-hm-off-card">
+          ${renderMascot({ size: 110, mood: 'sleepy' })}
+          <h1>You’re offline</h1>
+          <p>You can still read your saved passage. Everything else syncs when you’re back online.</p>
+          <button type="button" class="sq-btn-primary" id="sq-hm-read">Continue reading</button>
+          <button type="button" class="sq-btn-secondary" id="sq-hm-retry">Try again</button>
         </div>
-        <div class="sq-offline-home">
-          ${renderMascot({ size: 100, mood: 'sleepy' })}
-          <h2>You're offline</h2>
-          <p class="sq-muted" style="max-width:280px;margin:0 auto 24px;">
-            You can still read your saved passage. Everything else syncs when you're back online.
-          </p>
-          <button type="button" id="sq-home-continue-reading" class="sq-btn-primary" style="max-width:240px;margin:0 auto;">
-            Continue Reading
-          </button>
-          <button type="button" id="sq-home-try-reconnect" class="sq-btn-secondary" style="max-width:240px;margin:10px auto 0;">
-            Try again
-          </button>
-        </div>
-      </div>
-    `;
-    container.querySelector('#sq-home-continue-reading')?.addEventListener('click', () => go('learn'));
-    container.querySelector('#sq-home-try-reconnect')?.addEventListener('click', () => {
-      renderHomeDashboard(container, { navigate, streak, xp, offline: !navigator.onLine });
-    });
+      </div>`;
+    container.querySelector('#sq-hm-read')?.addEventListener('click', () => go('learn'));
+    container.querySelector('#sq-hm-retry')?.addEventListener('click', () =>
+      renderHomeDashboard(container, { navigate, offline: !navigator.onLine }));
     return;
   }
 
-  // ---------- Online ----------
-  const reading = getReadingSummary();
+  /* ------------------------------------------------ pieces */
+  function quizCard() {
+    const { limit, resume, loaded } = S;
+    const blocked = Boolean(limit?.blocked) && !resume;
+    const left = limit ? (limit.blocked ? 0 : (limit.remaining ?? MAX_QUIZZES_PER_DAY)) : null;
 
-  container.innerHTML = `
-    <div id="sq-home-v2" class="sq-home-v2 sq-animate-in">
-      <header class="sq-home-topbar">
-        <button type="button" id="sq-home-avatar" class="sq-avatar-btn" aria-label="Open profile">
-          ${escapeHTML(firstName.charAt(0).toUpperCase())}
-        </button>
-        <div class="sq-home-greet">
-          <h2>${getGreeting()}, ${escapeHTML(firstName)}</h2>
-          <div class="sq-home-stats">
-            <button type="button" id="sq-home-streak" class="sq-stat-pill streak">🔥 ${streak} days</button>
-            <span class="sq-stat-pill xp">⭐ ${xp.toLocaleString()} XP</span>
+    let title = 'Daily Quiz';
+    let sub = loaded ? '' : 'Checking today’s attempts…';
+    let cta = 'Start quiz';
+    if (resume) { sub = `Question ${resume.index + 1} of ${resume.questions.length} — pick up where you left off`; cta = 'Resume quiz'; }
+    else if (blocked) { sub = `Both quizzes done. Next one in ${untilMidnight()}.`; cta = 'See details'; title = 'All done for today'; }
+    else if (left !== null) { sub = `${left} of ${MAX_QUIZZES_PER_DAY} attempts left today · 15 questions`; }
+
+    const dots = left === null ? '' : `<span class="sq-hm-dots" aria-hidden="true">${
+      Array.from({ length: MAX_QUIZZES_PER_DAY }, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('')}</span>`;
+
+    return `
+      <section class="sq-hm-quiz sq-hm-in ${blocked ? 'is-done' : ''}" style="--d:1" aria-label="Daily quiz">
+        <div class="sq-hm-quiz-body">
+          <div class="sq-hm-quiz-text">
+            <small>${blocked ? 'Come back tomorrow' : 'Today’s challenge'}</small>
+            <h2>${title}</h2>
+            <p>${escapeHTML(sub)}</p>
+            ${dots}
           </div>
+          <div class="sq-hm-quiz-art" aria-hidden="true">${renderMascot({ size: 92, mood: blocked ? 'sleepy' : 'proud' })}</div>
         </div>
-        <button type="button" id="sq-home-notifications" class="sq-bell-btn" aria-label="Notifications">
-          ${BELL}<span class="sq-bell-dot sq-hidden" data-sq-bell-dot></span>
-        </button>
-      </header>
+        <button type="button" class="sq-hm-quiz-cta" id="sq-hm-quiz">${cta}${CHEV}</button>
+      </section>`;
+  }
 
-      <section class="sq-home-hero" aria-label="Continue reading">
-        <div class="sq-home-hero-label">This month</div>
-        <h3>${escapeHTML(reading.book)}</h3>
-        <p class="sq-home-hero-meta">Day ${reading.day} of ${reading.total} · ${reading.pct}% complete</p>
-        <div class="sq-progress"><span style="width:${reading.pct}%"></span></div>
-        <div class="sq-home-hero-actions">
-          <button type="button" id="sq-home-continue-reading" class="sq-btn-primary">Continue Reading</button>
-          <button type="button" id="sq-home-review-now" class="sq-btn-onhero">Review</button>
+  function streakCard(stats) {
+    const streak = Number(stats?.currentStreak || 0);
+    const takenToday = S.limit ? (S.limit.blocked || (S.limit.remaining ?? MAX_QUIZZES_PER_DAY) < MAX_QUIZZES_PER_DAY) : false;
+    const today = new Date();
+    const days = Array.from({ length: 7 }, (_, k) => {
+      const i = 6 - k; // i = days ago; rightmost is today
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+      const filled = takenToday ? i < streak : (i >= 1 && i <= streak);
+      const isToday = i === 0;
+      return `<li class="${filled ? 'is-on' : ''} ${isToday ? 'is-today' : ''}" aria-label="${DAY_LETTERS[d.getDay()]}${filled ? ', completed' : ''}">
+        <span>${filled ? '✓' : ''}</span><small>${DAY_LETTERS[d.getDay()]}</small></li>`;
+    }).join('');
+
+    const msg = streak === 0 ? 'Take a quiz today to start your streak.'
+      : takenToday ? 'Today is done — your streak is safe.'
+      : 'Finish a quiz today to keep it going.';
+
+    return `
+      <button type="button" class="sq-hm-card sq-hm-streak sq-hm-in" style="--d:2" id="sq-hm-streak-card" aria-label="Open streak details">
+        <div class="sq-hm-streak-top">
+          <span class="sq-hm-flame" aria-hidden="true">🔥</span>
+          <div><strong>${streak}-day streak</strong><span>${msg}</span></div>
         </div>
-      </section>
+        <ol class="sq-hm-week">${days}</ol>
+      </button>`;
+  }
 
-      <section class="sq-home-section" aria-label="Highlights">
-        <div class="sq-home-section-head">
-          <h3>Today</h3>
-          <span>This week</span>
+  function readingCard() {
+    const r = getReadingSummary();
+    return `
+      <section class="sq-hm-card sq-hm-read sq-hm-in" style="--d:3" aria-label="Continue reading">
+        <div class="sq-hm-read-head">
+          <div><small>This month’s book</small><h3>${escapeHTML(r.book)}</h3></div>
+          <span class="sq-hm-pct">${r.pct}%</span>
         </div>
-        <div class="sq-highlights-grid">
-          <button type="button" id="sq-home-rank" class="sq-highlight-card">
-            <div class="label">Your rank</div>
-            <div class="big">#12 <span style="font-size:0.8rem;color:var(--sq-success);font-weight:600;">▲3</span></div>
-            <div class="hint">Leaderboard</div>
-          </button>
-          <button type="button" id="sq-home-quiz" class="sq-highlight-card">
-            <div class="label">Daily quiz</div>
-            <div class="big">Ready</div>
-            <div class="hint">5 questions</div>
-          </button>
-          <button type="button" id="sq-home-community" class="sq-highlight-card sq-community-card">
-            <div class="who">Gospel Readers · Grace</div>
-            <div class="msg">Mark 4 reminded me to keep sowing, even when it feels slow.</div>
-          </button>
+        <div class="sq-hm-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${r.pct}"><span style="width:${r.pct}%"></span></div>
+        <p>Chapter ${r.day} of ${r.total}</p>
+        <div class="sq-hm-read-actions">
+          <button type="button" class="sq-btn-primary" id="sq-hm-read">Continue reading</button>
+          <button type="button" class="sq-btn-secondary" id="sq-hm-review">Review</button>
         </div>
-      </section>
-    </div>
-  `;
+      </section>`;
+  }
 
-  refreshBellDots();
+  function rankCard() {
+    const { rank, entry, aboveGap } = S;
+    let big; let line;
+    if (!S.loaded) { big = '…'; line = 'Loading this week’s race'; }
+    else if (rank) {
+      big = `#${rank}`;
+      line = rank === 1 ? 'You’re leading this week'
+        : aboveGap ? `${num(aboveGap)} XP to move up` : 'Keep climbing';
+    } else { big = '—'; line = 'Take a quiz to join this week’s race'; }
+    return `
+      <button type="button" class="sq-hm-card sq-hm-rank sq-hm-in" style="--d:4" id="sq-hm-rank" aria-label="Open leaderboard">
+        <div class="sq-hm-rank-main">
+          <small>Weekly rank · resets in ${weekLeft()}</small>
+          <div class="sq-hm-rank-row"><strong>${big}</strong><span>${entry ? `${num(entry.points)} XP this week` : ''}</span></div>
+          <p>${line}</p>
+        </div>
+        <span class="sq-hm-rank-go" aria-hidden="true">${CHEV}</span>
+      </button>`;
+  }
 
-  container.querySelector('#sq-home-avatar')?.addEventListener('click', () => go('profile'));
-  container.querySelector('#sq-home-streak')?.addEventListener('click', () => openStreakSheet(streak));
-  container.querySelector('#sq-home-notifications')?.addEventListener('click', () => openNotifications());
-  container.querySelector('#sq-home-continue-reading')?.addEventListener('click', () => go('learn'));
-  container.querySelector('#sq-home-review-now')?.addEventListener('click', () => go('revisions'));
-  container.querySelector('#sq-home-rank')?.addEventListener('click', () => go('ranks'));
-  container.querySelector('#sq-home-quiz')?.addEventListener('click', () => go('quiz'));
-  container.querySelector('#sq-home-community')?.addEventListener('click', () => go('groups'));
+  /* ------------------------------------------------ paint */
+  function paint() {
+    const user = getCurrentUser();
+    const profile = getUserProfile();
+    const stats = getUserStats();
+    const name = firstNameOf(user, profile);
+    const streak = Number(stats?.currentStreak || 0);
+    const xp = Number(stats?.totalXp || 0);
+    const level = Number(stats?.level || 1);
+
+    container.innerHTML = `
+      <div class="sq-hm ${S.first ? 'is-first' : ''}" data-sq-hm>
+        <header class="sq-hm-top sq-hm-in">
+          <button type="button" id="sq-hm-avatar" class="sq-hm-avatar" aria-label="Open profile">${escapeHTML((name || '?').charAt(0).toUpperCase())}</button>
+          <div class="sq-hm-hello">
+            <small>${greeting()}</small>
+            <h1>${name ? escapeHTML(name) : 'Welcome back'}</h1>
+          </div>
+          <button type="button" id="sq-hm-bell" class="sq-hm-bell" aria-label="Notifications">${BELL}<span class="sq-bell-dot sq-hidden" data-sq-bell-dot></span></button>
+        </header>
+
+        <ul class="sq-hm-chips sq-hm-in" style="--d:0" aria-label="Your stats">
+          <li><button type="button" id="sq-hm-streak" aria-label="${streak} day streak">🔥 <b>${streak}</b> <span>day streak</span></button></li>
+          <li><span>⭐ <b>${num(xp)}</b> <span>XP</span></span></li>
+          <li><span>🎖️ <span>Level</span> <b>${level}</b></span></li>
+        </ul>
+
+        ${quizCard()}
+        ${streakCard(stats)}
+        ${readingCard()}
+        ${rankCard()}
+      </div>`;
+    S.first = false;
+    refreshBellDots();
+    bind(streak);
+  }
+
+  function bind(streak) {
+    const q = (s) => container.querySelector(s);
+    q('#sq-hm-avatar')?.addEventListener('click', () => go('profile'));
+    q('#sq-hm-bell')?.addEventListener('click', () => openNotifications());
+    q('#sq-hm-streak')?.addEventListener('click', () => openStreakSheet(streak));
+    q('#sq-hm-streak-card')?.addEventListener('click', () => openStreakSheet(streak));
+    q('#sq-hm-quiz')?.addEventListener('click', () => go('quiz'));
+    q('#sq-hm-read')?.addEventListener('click', () => go('learn'));
+    q('#sq-hm-review')?.addEventListener('click', () => go('revisions'));
+    q('#sq-hm-rank')?.addEventListener('click', () => go('ranks'));
+  }
+
+  /* ------------------------------------------------ data */
+  async function load() {
+    const [lobby, entries] = await Promise.allSettled([loadLobbyState(), fetchLeaderboard()]);
+    if (!alive()) return;
+    if (lobby.status === 'fulfilled') { S.limit = lobby.value.limit; S.resume = lobby.value.resume; }
+    const list = entries.status === 'fulfilled' ? entries.value : (getLeaderboardCache()?.entries || []);
+    const uid = getCurrentUser()?.uid;
+    const rank = uid ? getUserRank(list, uid) : null;
+    S.rank = rank;
+    S.entry = rank ? list[rank - 1] : null;
+    S.aboveGap = rank && rank > 1 ? (list[rank - 2].points - S.entry.points + 1) : null;
+    S.loaded = true;
+    paint();
+  }
+
+  paint();
+  load();
+
+  // Stats arrive asynchronously after sign-in; refresh when they do.
+  unsub = subscribe('auth', () => {
+    if (!alive()) { unsub?.(); return; }
+    paint();
+  });
 }

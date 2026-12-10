@@ -5,13 +5,14 @@ import { renderDailyQuizRunner } from './quiz-v2.js';
 import { enqueueIncomingChallenge } from './challenge-queue-v2.js';
 import { renderProfileAndFriends } from './profile-social-v2.js';
 import { renderBattlesAndRewards } from './battles-rewards-v2.js';
+import { renderLeaderboardScreen } from './leaderboard-v2.js';
 import { renderCommunitiesDiscovery } from './communities-v2.js';
 import { renderCommunitySpace } from './community-room-v2.js';
 import { getOnboardingProfile } from './onboarding-v2.js';
 import { syncPhaseAShellState, renderBackButton, setImmersive } from './shell.js';
 
 const MAIN_SCREENS = ['home', 'learn', 'groups', 'profile'];
-const PARENT = { battles: 'profile', badges: 'profile', ranks: 'profile', revisions: 'home' };
+const PARENT = { battles: 'profile', badges: 'profile', revisions: 'home' }; // ranks returns to wherever it was opened from
 const ALIASES = { path: 'learn', journey: 'learn', rewards: 'badges', leaderboard: 'ranks' };
 
 let activeRoute = null;
@@ -166,7 +167,21 @@ export function routeV2Screen(screenName = 'home', params = {}) {
     return;
   }
 
-  if (clean === 'battles' || clean === 'badges' || clean === 'ranks') {
+  if (clean === 'ranks') {
+    renderLeaderboardScreen(host, {
+      navigate: (s, p) => routeV2Screen(s, p),
+      onChallenge: ({ uid, name } = {}) => {
+        if (!uid) return;
+        enqueueIncomingChallenge(
+          { challengerId: uid, challengerName: name },
+          { onReview: () => routeV2Screen('quiz') }
+        );
+      }
+    });
+    return;
+  }
+
+  if (clean === 'battles' || clean === 'badges') {
     renderBattlesAndRewards(host, {
       section: clean,
       badgeId: params?.badgeId || null,
