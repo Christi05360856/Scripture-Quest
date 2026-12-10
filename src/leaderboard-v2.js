@@ -7,7 +7,8 @@
  */
 import { getCurrentUser, getLeaderboardCache } from './state/store.js';
 import { subscribeLeaderboard, unsubscribeLeaderboard } from './services/leaderboard.service.js';
-import { WEEK_EPOCH, MS_PER_WEEK, WEEKLY_REWARDS, LEADERBOARD_MAX_DISPLAY } from './utils/constants.js';
+import { WEEKLY_REWARDS, LEADERBOARD_MAX_DISPLAY } from './utils/constants.js';
+import { getNextWeekStart, ensureWeekEpochLoaded } from './utils/week.js';
 import { renderMascot } from './mascot.js';
 import { escapeHTML } from './shell.js';
 
@@ -16,9 +17,9 @@ const SWORDS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 const MEDALS = ['🥇', '🥈', '🥉'];
 
 /* ---------------------------------------------------------------- helpers */
-export function getWeekEnd(now = Date.now()) {
-  const idx = Math.max(0, Math.floor((now - WEEK_EPOCH.getTime()) / MS_PER_WEEK));
-  return WEEK_EPOCH.getTime() + (idx + 1) * MS_PER_WEEK;
+/** When this week's board resets (admin-configurable epoch, via utils/week.js). */
+export function getWeekEnd() {
+  return getNextWeekStart().getTime();
 }
 
 function fmtLeft(ms) {
@@ -214,18 +215,23 @@ export function renderLeaderboardScreen(container, { navigate, onChallenge } = {
   if (Array.isArray(cached) && cached.length) { S.entries = cached; S.loading = false; }
   paint();
 
-  try {
-    subscribeLeaderboard((entries) => {
-      if (!alive()) { stop(); return; }
-      S.entries = Array.isArray(entries) ? entries : [];
+  // The week id depends on the admin-configured epoch, so load it BEFORE subscribing.
+  Promise.resolve(ensureWeekEpochLoaded()).catch(() => {}).then(() => {
+    if (!alive()) return;
+    tickLeft();
+    try {
+      subscribeLeaderboard((entries) => {
+        if (!alive()) { stop(); return; }
+        S.entries = Array.isArray(entries) ? entries : [];
+        S.loading = false;
+        paint();
+      });
+    } catch (err) {
+      console.error('[LeaderboardV2] subscribe failed', err);
       S.loading = false;
       paint();
-    });
-  } catch (err) {
-    console.error('[LeaderboardV2] subscribe failed', err);
-    S.loading = false;
-    paint();
-  }
+    }
+  });
 
   // Never leave the skeleton up forever (e.g. offline with no cache).
   S.guard = setTimeout(() => {

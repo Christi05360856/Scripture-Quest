@@ -14,6 +14,7 @@ import { fetchLeaderboard, getUserRank } from './services/leaderboard.service.js
 import { loadLobbyState } from './quiz-data-v2.js';
 import { MAX_QUIZZES_PER_DAY } from './utils/constants.js';
 import { getWeekEnd } from './leaderboard-v2.js';
+import { ensureWeekEpochLoaded } from './utils/week.js';
 
 const BELL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>';
 const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
@@ -221,6 +222,8 @@ export function renderHomeDashboard(container, { navigate, offline = (typeof nav
 
   /* ------------------------------------------------ data */
   async function load() {
+    // Week id depends on the admin-configured epoch: load it before reading the board.
+    await Promise.resolve(ensureWeekEpochLoaded()).catch(() => {});
     const [lobby, entries] = await Promise.allSettled([loadLobbyState(), fetchLeaderboard()]);
     if (!alive()) return;
     if (lobby.status === 'fulfilled') { S.limit = lobby.value.limit; S.resume = lobby.value.resume; }

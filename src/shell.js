@@ -7,9 +7,11 @@ import '../styles/learn-v2.css';
 import '../styles/quiz-v2.css';
 import '../styles/home-v2.css';
 import '../styles/leaderboard-v2.css';
+import '../styles/chrome-v2.css';
 import { MASCOT_COPY, renderMascot } from './mascot.js';
 import { getOnboardingProfile } from './onboarding-v2.js';
 import { setTheme, getCurrentTheme } from './services/theme.service.js';
+import { getUserProfile, getUserStats } from './state/store.js';
 
 const STORAGE_KEYS = {
   theme: 'sq_v2_theme',
@@ -61,11 +63,11 @@ export function renderBackButton(id = 'sq-back-btn') {
 const DEFAULT_PROFILE = { name: 'Grace Adeyemi', handle: '@grace_reads', bio: '' };
 
 export function getProfile() {
-  try {
-    return { ...DEFAULT_PROFILE, ...(JSON.parse(localStorage.getItem(STORAGE_KEYS.profile) || '{}')) };
-  } catch (_) {
-    return { ...DEFAULT_PROFILE };
-  }
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.profile) || '{}'); } catch (_) { /* ignore */ }
+  // Prefer the real account name over the placeholder; a name the user edited locally still wins.
+  const account = getUserProfile?.()?.displayName;
+  return { ...DEFAULT_PROFILE, ...(account ? { name: account } : {}), ...saved };
 }
 
 export function saveProfile(profile) {
@@ -122,37 +124,81 @@ export function refreshBellDots() {
 }
 
 /* ---------- toast + bottom sheet ---------- */
-export function toast(message, { duration = 2600 } = {}) {
+export function toast(message, { duration = 2600, type = 'info' } = {}) {
   let el = document.getElementById('sq-toast');
   if (!el) {
     el = document.createElement('div');
     el.id = 'sq-toast';
-    el.className = 'sq-toast';
-    el.setAttribute('role', 'status');
     document.body.appendChild(el);
   }
+  el.className = `sq-toast${type === 'success' || type === 'error' ? ` is-${type}` : ''}`;
+  el.setAttribute('role', type === 'error' ? 'alert' : 'status');
   el.textContent = message;
   el.classList.add('is-visible');
   clearTimeout(el._t);
   el._t = setTimeout(() => el.classList.remove('is-visible'), duration);
 }
 
+let sheetPrevFocus = null;
+let sheetKeyHandler = null;
+
 export function closeSheet() {
-  document.getElementById('sq-sheet-root')?.remove();
+  const root = document.getElementById('sq-sheet-root');
   document.body.classList.remove('sq-sheet-open');
+  if (sheetKeyHandler) {
+    document.removeEventListener('keydown', sheetKeyHandler);
+    sheetKeyHandler = null;
+  }
+  if (!root) return;
+  root.removeAttribute('id'); // the id is free immediately, so a new sheet can open during the exit animation
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) root.remove();
+  else { root.classList.add('is-closing'); setTimeout(() => root.remove(), 220); }
+  const prev = sheetPrevFocus;
+  sheetPrevFocus = null;
+  try { prev?.focus?.({ preventScroll: true }); } catch (_) { /* optional */ }
 }
 
-export function openSheet(html, { onMount } = {}) {
+export function openSheet(html, { onMount, label = 'Dialog' } = {}) {
+  const carry = document.getElementById('sq-sheet-root') ? sheetPrevFocus : document.activeElement;
   closeSheet();
+  sheetPrevFocus = carry && carry !== document.body ? carry : null;
+
   const wrap = document.createElement('div');
   wrap.id = 'sq-sheet-root';
   wrap.className = 'sq-sheet-backdrop';
-  wrap.innerHTML = `<div class="sq-sheet" role="dialog" aria-modal="true"><div class="sq-sheet-handle"></div>${html}</div>`;
+  wrap.innerHTML = `<div class="sq-sheet" role="dialog" aria-modal="true" aria-label="${escapeHTML(label)}" tabindex="-1"><div class="sq-sheet-handle"></div>${html}</div>`;
   wrap.addEventListener('click', (e) => { if (e.target === wrap) closeSheet(); });
   document.body.appendChild(wrap);
   document.body.classList.add('sq-sheet-open');
   const sheet = wrap.querySelector('.sq-sheet');
+
+  sheetKeyHandler = (e) => { if (e.key === 'Escape') closeSheet(); };
+  document.addEventListener('keydown', sheetKeyHandler);
+
+  // Swipe down on the top of the sheet to dismiss.
+  let drag = null;
+  sheet.addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    const top = sheet.getBoundingClientRect().top;
+    drag = (sheet.scrollTop > 0 || t.clientY - top > 76) ? null : { y: t.clientY, dy: 0 };
+  }, { passive: true });
+  sheet.addEventListener('touchmove', (e) => {
+    if (!drag) return;
+    drag.dy = Math.max(0, e.touches[0].clientY - drag.y);
+    sheet.classList.add('is-dragging');
+    sheet.style.transform = `translateY(${drag.dy}px)`;
+  }, { passive: true });
+  sheet.addEventListener('touchend', () => {
+    if (!drag) return;
+    const { dy } = drag;
+    drag = null;
+    sheet.classList.remove('is-dragging');
+    if (dy > 90) closeSheet(); else sheet.style.transform = '';
+  });
+
   if (typeof onMount === 'function') onMount(sheet);
+  try { sheet.focus({ preventScroll: true }); } catch (_) { /* optional */ }
   return sheet;
 }
 
@@ -166,7 +212,7 @@ export function openNotifications() {
           <span class="sq-notif-text"><strong>${escapeHTML(n.title)}</strong>${n.body ? `<small>${escapeHTML(n.body)}</small>` : ''}</span>
           <span class="sq-notif-time">${escapeHTML(n.time)}</span>
         </button>`).join('')
-      : '<p class="sq-muted" style="text-align:center;padding:24px 0;">You are all caught up.</p>';
+      : '<p class="sq-notif-empty">You’re all caught up.</p>';
   };
 
   openSheet(`
@@ -215,20 +261,25 @@ export function openStreakSheet(streak = 7, friends = []) {
     cells.push(`<span class="sq-cal-day ${active.has(d) ? 'is-on' : ''} ${d === now.getDate() ? 'is-today' : ''}">${d}</span>`);
   }
 
+  const best = Math.max(streak, Number(getUserStats?.()?.longestStreak || 0));
   const personal = `
-    <div class="sq-streak-hero">
+    <div class="sq-streak-hero" style="text-align:center;color:#fff;">
       <div class="sq-streak-flame">🔥</div>
       <div class="sq-streak-number">${streak}</div>
-      <div class="sq-streak-label">day streak!</div>
+      <div class="sq-streak-label">day streak</div>
     </div>
-    <div class="sq-card" style="margin-top:14px;">
+    <div class="sq-streak-stats">
+      <div><strong>${streak}</strong><span>Current</span></div>
+      <div><strong>${best}</strong><span>Best</span></div>
+    </div>
+    <div class="sq-card">
       <div class="sq-cal-head">${now.toLocaleString('en', { month: 'long', year: 'numeric' })}</div>
       <div class="sq-cal-grid">
         ${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d) => `<span class="sq-cal-dow">${d}</span>`).join('')}
         ${cells.join('')}
       </div>
     </div>
-    <button type="button" id="sq-streak-go" class="sq-btn-primary" style="width:100%;">Do today's reading</button>
+    <button type="button" id="sq-streak-go" class="sq-btn-primary" style="width:100%;margin-top:16px;">Take today’s quiz</button>
   `;
   const friendsHTML = `
     <div class="sq-card sq-row-list">
@@ -252,7 +303,7 @@ export function openStreakSheet(streak = 7, friends = []) {
       const body = sheet.querySelector('#sq-streak-body');
       const bindGo = () => sheet.querySelector('#sq-streak-go')?.addEventListener('click', () => {
         closeSheet();
-        window.sqRouteV2?.('learn');
+        window.sqRouteV2?.('quiz');
       });
       bindGo();
       sheet.querySelectorAll('[data-st]').forEach((tab) => {
