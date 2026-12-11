@@ -1,0 +1,72 @@
+/* ============================================================
+   ScriptureQuest v2 — Avatars + avatar editor
+   ============================================================ */
+
+.sq-avatar { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: var(--sq-bg-subtle); user-select: none; -webkit-user-drag: none; }
+.sq-avatar.is-lg { width: 180px; height: 180px; box-shadow: var(--sq-shadow-md); }
+
+/* ---------------------------------------------------------------- editor */
+.sq-ae {
+  position: fixed; inset: 0; z-index: 90;
+  display: flex; flex-direction: column;
+  background: var(--sq-bg-canvas); color: var(--sq-text-primary);
+  animation: sq-ae-in 0.28s var(--sq-ease) backwards;
+}
+@keyframes sq-ae-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+
+.sq-ae-head {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--sq-space-3);
+  padding: calc(var(--sq-safe-top) + var(--sq-space-3)) var(--sq-space-4) var(--sq-space-3);
+}
+.sq-ae-head h2 { margin: 0; font-size: var(--sq-text-lg); font-weight: 800; letter-spacing: -0.02em; }
+.sq-ae-close {
+  width: 44px; height: 44px; display: grid; place-items: center;
+  border: 0; border-radius: var(--sq-radius-full); background: var(--sq-bg-subtle); color: var(--sq-text-secondary); cursor: pointer;
+}
+.sq-ae-close svg { width: 20px; height: 20px; }
+.sq-ae-save {
+  min-width: 76px; min-height: 44px; padding: 0 var(--sq-space-5);
+  border: 0; border-radius: var(--sq-radius-full);
+  background: var(--sq-primary); color: var(--sq-text-on-primary);
+  font: inherit; font-weight: 800; cursor: pointer;
+}
+.sq-ae-save:disabled { background: var(--sq-bg-subtle); color: var(--sq-text-soft); cursor: default; }
+
+.sq-ae-stage { flex: none; display: grid; justify-items: center; gap: var(--sq-space-3); padding: var(--sq-space-2) 0 var(--sq-space-4); }
+.sq-ae-preview { width: 180px; height: 180px; }
+.sq-ae-shuffle {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 var(--sq-space-4);
+  border: 1.5px solid var(--sq-border); border-radius: var(--sq-radius-full);
+  background: var(--sq-bg-surface); color: var(--sq-text-secondary); font: inherit; font-size: var(--sq-text-sm); font-weight: var(--sq-weight-bold); cursor: pointer;
+}
+.sq-ae-shuffle svg { width: 18px; height: 18px; }
+.sq-ae-shuffle:active { transform: scale(0.96); }
+
+.sq-ae-tabs {
+  flex: none; display: flex; gap: var(--sq-space-1); overflow-x: auto; scrollbar-width: none;
+  padding: 0 var(--sq-space-4); border-bottom: 1px solid var(--sq-border);
+}
+.sq-ae-tabs::-webkit-scrollbar { display: none; }
+.sq-ae-tab {
+  flex: none; min-height: 46px; padding: 0 var(--sq-space-3); border: 0; border-bottom: 3px solid transparent; background: transparent;
+  color: var(--sq-text-muted); font: inherit; font-size: var(--sq-text-base); font-weight: var(--sq-weight-bold); white-space: nowrap; cursor: pointer;
+}
+.sq-ae-tab.is-on { color: var(--sq-primary); border-bottom-color: var(--sq-primary); }
+
+.sq-ae-body { flex: 1; overflow-y: auto; padding: var(--sq-space-4) var(--sq-space-4) calc(var(--sq-space-6) + var(--sq-safe-bottom)); }
+.sq-ae-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sq-space-3); max-width: 440px; margin: 0 auto; }
+.sq-ae-grid--swatch { grid-template-columns: repeat(5, 1fr); }
+.sq-ae-tile {
+  aspect-ratio: 1; display: grid; place-items: center; padding: 4px;
+  border: 2px solid var(--sq-border); border-radius: var(--sq-radius-xl); background: var(--sq-bg-surface); cursor: pointer;
+  -webkit-tap-highlight-color: transparent; transition: border-color var(--sq-duration-fast), transform var(--sq-duration-fast);
+}
+.sq-ae-tile img { width: 100%; height: 100%; border-radius: var(--sq-radius-lg); }
+.sq-ae-tile:active { transform: scale(0.95); }
+.sq-ae-tile.is-on { border-color: var(--sq-primary); box-shadow: var(--sq-focus-ring); }
+.sq-ae-swatch {
+  aspect-ratio: 1; border: 3px solid var(--sq-bg-surface); border-radius: 50%; background: var(--c);
+  box-shadow: 0 0 0 1.5px var(--sq-border-strong); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.sq-ae-swatch.is-on { box-shadow: 0 0 0 3px var(--sq-primary); }
+.sq-ae-swatch:active { transform: scale(0.94); }

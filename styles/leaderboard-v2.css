@@ -117,12 +117,11 @@
   width: 44px; height: 44px;
   display: grid; place-items: center;
   border-radius: var(--sq-radius-full);
-  background: hsl(var(--h) 70% 52%);
-  color: #fff;
+  background: var(--sq-bg-subtle);
+  color: var(--sq-text-muted);
   font-size: var(--sq-text-base);
   font-weight: 800;
-  letter-spacing: 0.02em;
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25);
+  overflow: hidden;
 }
 .sq-lb-av.lg { width: 58px; height: 58px; font-size: var(--sq-text-lg); }
 .sq-lb-av.xl { width: 74px; height: 74px; font-size: var(--sq-text-2xl); box-shadow: 0 0 0 3px var(--sq-accent), var(--sq-shadow-md); }

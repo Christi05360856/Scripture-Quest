@@ -27,14 +27,11 @@
 .sq-hm-avatar {
   flex: none;
   width: 48px; height: 48px;
-  display: grid; place-items: center;
+  padding: 0;
   border: 0;
   border-radius: var(--sq-radius-full);
-  background: var(--sq-gradient-hero);
-  color: #fff;
-  font: inherit;
-  font-size: var(--sq-text-lg);
-  font-weight: 800;
+  background: var(--sq-bg-subtle);
+  overflow: hidden;
   box-shadow: var(--sq-shadow-sm);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;

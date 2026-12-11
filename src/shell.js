@@ -9,10 +9,13 @@ import '../styles/home-v2.css';
 import '../styles/leaderboard-v2.css';
 import '../styles/chrome-v2.css';
 import '../styles/front-door-v2.css';
+import '../styles/avatar-v2.css';
+import '../styles/settings-v2.css';
 import { MASCOT_COPY, renderMascot } from './mascot.js';
 import { getOnboardingProfile } from './onboarding-v2.js';
 import { setTheme, getCurrentTheme } from './services/theme.service.js';
 import { getUserProfile, getUserStats } from './state/store.js';
+import { openSettingsV2 } from './settings-v2.js';
 
 const STORAGE_KEYS = {
   theme: 'sq_v2_theme',
@@ -69,6 +72,12 @@ export function getProfile() {
   // Prefer the real account name over the placeholder; a name the user edited locally still wins.
   const account = getUserProfile?.()?.displayName;
   return { ...DEFAULT_PROFILE, ...(account ? { name: account } : {}), ...saved };
+}
+
+export function saveProfilePatch(patch) {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.profile) || '{}'); } catch (_) { /* ignore */ }
+  localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify({ ...saved, ...patch }));
 }
 
 export function saveProfile(profile) {
@@ -409,61 +418,6 @@ function renderNavBar(activeTab) {
     </nav>`;
 }
 
-function renderSettingsDrawer() {
-  const theme = getThemeChoice();
-  const notifications = localStorage.getItem(STORAGE_KEYS.notifications) !== 'false';
-  const phoneNumber = localStorage.getItem(STORAGE_KEYS.phoneNumber) || '';
-  const networkProvider = localStorage.getItem(STORAGE_KEYS.networkProvider) || '';
-  const contactDiscovery = localStorage.getItem(STORAGE_KEYS.contactDiscovery) === 'true';
-
-  return `
-    <section id="sq-v2-settings-view" class="sq-settings-panel sq-hidden" aria-label="Settings">
-      <div class="sq-settings-header">
-        <div style="display:flex;align-items:center;gap:12px;">
-          ${renderBackButton('sq-close-settings-btn')}
-          <h2 style="margin:0;">Settings</h2>
-        </div>
-      </div>
-      <div class="sq-card">
-        <h3>Appearance &amp; Notifications</h3>
-        <label class="sq-field">
-          <span>Theme</span>
-          <select id="sq-setting-theme">
-            <option value="light" ${theme === 'light' ? 'selected' : ''}>Light</option>
-            <option value="sepia" ${theme === 'sepia' ? 'selected' : ''}>Sepia</option>
-            <option value="dark" ${theme === 'dark' ? 'selected' : ''}>Dark</option>
-            <option value="system" ${theme === 'system' ? 'selected' : ''}>Match device</option>
-          </select>
-        </label>
-        <label class="sq-toggle-row">
-          <input type="checkbox" id="sq-setting-notifications" ${notifications ? 'checked' : ''} />
-          <span>Study &amp; revision reminders</span>
-        </label>
-      </div>
-      <div class="sq-card" aria-label="Account and Contact settings">
-        <h3>Account &amp; Contact</h3>
-        <p class="sq-muted">Private to your account. Never shared publicly on leaderboards or communities.</p>
-        <label class="sq-field">
-          <span>Phone number</span>
-          <input type="tel" id="sq-setting-phone" value="${escapeHTML(phoneNumber)}" placeholder="+234 800 000 0000" autocomplete="tel" />
-        </label>
-        <label class="sq-field">
-          <span>Network provider</span>
-          <input type="text" id="sq-setting-provider" value="${escapeHTML(networkProvider)}" placeholder="e.g. MTN, Airtel, Glo, 9mobile" />
-        </label>
-        <label class="sq-toggle-row">
-          <input type="checkbox" id="sq-setting-contact-discovery" ${contactDiscovery ? 'checked' : ''} />
-          <span>Allow opt-in contact discovery</span>
-        </label>
-        <div class="sq-settings-actions">
-          <button type="button" id="sq-save-settings-btn" class="sq-btn-primary">Save settings</button>
-          <button type="button" id="sq-sign-out-btn" class="sq-btn-danger">Sign out</button>
-        </div>
-        <p id="sq-settings-status" class="sq-status-msg" role="status" aria-live="polite"></p>
-      </div>
-    </section>`;
-}
-
 function renderPreLoginModal() {
   return `
     <div id="sq-prelogin-modal" class="sq-prelogin-overlay sq-hidden" role="dialog" aria-modal="true" aria-labelledby="sq-prelogin-title">
@@ -522,7 +476,6 @@ export function initPhaseAShell({ navigate } = {}) {
     </div>
     ${renderPreLoginModal()}
     ${renderNavBar('home')}
-    ${renderSettingsDrawer()}
   `;
   root.prepend(shellContainer);
 
@@ -565,37 +518,19 @@ export function initPhaseAShell({ navigate } = {}) {
   document.getElementById('sq-prelogin-get-started')?.addEventListener('click', () => dismissPreLogin('learn'));
   document.getElementById('sq-prelogin-existing')?.addEventListener('click', () => dismissPreLogin('home'));
 
-  document.getElementById('sq-close-settings-btn')?.addEventListener('click', () => {
-    document.getElementById('sq-v2-settings-view')?.classList.add('sq-hidden');
-  });
-
-  document.getElementById('sq-save-settings-btn')?.addEventListener('click', () => {
-    const nextTheme = document.getElementById('sq-setting-theme')?.value || 'light';
-    const notifEnabled = Boolean(document.getElementById('sq-setting-notifications')?.checked);
-    const phone = (document.getElementById('sq-setting-phone')?.value || '').trim();
-    const provider = (document.getElementById('sq-setting-provider')?.value || '').trim();
-    const discovery = Boolean(document.getElementById('sq-setting-contact-discovery')?.checked);
-
-    applyTheme(nextTheme);
-    localStorage.setItem(STORAGE_KEYS.notifications, String(notifEnabled));
-    localStorage.setItem(STORAGE_KEYS.phoneNumber, phone);
-    localStorage.setItem(STORAGE_KEYS.networkProvider, provider);
-    localStorage.setItem(STORAGE_KEYS.contactDiscovery, String(discovery));
-
-    const statusEl = document.getElementById('sq-settings-status');
-    if (statusEl) statusEl.textContent = 'Settings saved.';
-  });
-
-  document.getElementById('sq-sign-out-btn')?.addEventListener('click', () => {
-    document.getElementById('sq-v2-settings-view')?.classList.add('sq-hidden');
-    if (typeof window.sqSignOut === 'function') window.sqSignOut();
-    document.getElementById('sq-prelogin-modal')?.classList.remove('sq-hidden');
-  });
+  // Settings is rendered on demand by settings-v2.js; the shell only supplies its dependencies.
+  const settingsCtx = {
+    escapeHTML, toast, STORAGE_KEYS, getProfile, saveProfilePatch, getThemeChoice, applyTheme,
+    signOut: () => {
+      if (typeof window.sqSignOut === 'function') window.sqSignOut();
+      document.getElementById('sq-prelogin-modal')?.classList.remove('sq-hidden');
+    }
+  };
 
   window.sqShell = {
     showLoading: (visible = true) => document.getElementById('sq-loading-screen')?.classList.toggle('sq-hidden', !visible),
     showPreLoginPrompt: (visible = true) => document.getElementById('sq-prelogin-modal')?.classList.toggle('sq-hidden', !visible),
-    openSettings: () => document.getElementById('sq-v2-settings-view')?.classList.remove('sq-hidden'),
+    openSettings: () => openSettingsV2(settingsCtx),
     openNotifications,
     openStreak: (streak, friends) => openStreakSheet(streak, friends),
     setImmersive,

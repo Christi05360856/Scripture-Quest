@@ -12,6 +12,7 @@ import {
 import { getCurrentUser, getUserProfile, getUserStats, subscribe, getLeaderboardCache } from './state/store.js';
 import { fetchLeaderboard, getUserRank } from './services/leaderboard.service.js';
 import { loadLobbyState } from './quiz-data-v2.js';
+import { myAvatarHTML } from './avatar-store-v2.js';
 import { MAX_QUIZZES_PER_DAY } from './utils/constants.js';
 import { getWeekEnd } from './leaderboard-v2.js';
 import { ensureWeekEpochLoaded } from './utils/week.js';
@@ -184,7 +185,7 @@ export function renderHomeDashboard(container, { navigate, offline = (typeof nav
     container.innerHTML = `
       <div class="sq-hm ${S.first ? 'is-first' : ''}" data-sq-hm>
         <header class="sq-hm-top sq-hm-in">
-          <button type="button" id="sq-hm-avatar" class="sq-hm-avatar" aria-label="Open profile">${escapeHTML((name || '?').charAt(0).toUpperCase())}</button>
+          <button type="button" id="sq-hm-avatar" class="sq-hm-avatar" aria-label="Open profile">${myAvatarHTML({ size: 48 })}</button>
           <div class="sq-hm-hello">
             <small>${greeting()}</small>
             <h1>${name ? escapeHTML(name) : 'Welcome back'}</h1>
@@ -245,4 +246,9 @@ export function renderHomeDashboard(container, { navigate, offline = (typeof nav
     if (!alive()) { unsub?.(); return; }
     paint();
   });
+  const onAvatar = () => {
+    if (!alive()) { window.removeEventListener('sq:avatar-changed', onAvatar); return; }
+    paint();
+  };
+  window.addEventListener('sq:avatar-changed', onAvatar);
 }
