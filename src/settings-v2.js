@@ -99,6 +99,14 @@ export function openSettingsV2(ctx, { view: startView = 'main' } = {}) {
         </label>
       </div>
 
+      <h3 class="sq-set-label">Help</h3>
+      <div class="sq-set-group">
+        <button type="button" class="sq-set-row sq-set-link" id="sq-set-replay">
+          <span><span class="sq-set-title">Replay welcome tour</span><small>See the notification prompt and getting-started steps again.</small></span>
+          <span class="sq-set-chev" aria-hidden="true">${CHEV}</span>
+        </button>
+      </div>
+
       <div class="sq-settings-actions">
         <button type="button" id="sq-sign-out-btn" class="sq-btn-danger">Sign out</button>
       </div>
@@ -161,6 +169,11 @@ export function openSettingsV2(ctx, { view: startView = 'main' } = {}) {
         toast('Privacy updated', { type: 'success', duration: 1400 });
       });
       $('#sq-sign-out-btn').addEventListener('click', () => { close(); signOut(); });
+      $('#sq-set-replay').addEventListener('click', () => {
+        ['sq_onboarding_seen_v1', 'sq_notif_gate_seen_v1'].forEach((k) => { try { localStorage.removeItem(k); } catch (_) { /* ignore */ } });
+        toast('Restarting the welcome tour…', { type: 'success', duration: 1200 });
+        setTimeout(() => window.location.reload(), 600);
+      });
       return;
     }
 

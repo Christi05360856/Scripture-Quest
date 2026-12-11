@@ -6,7 +6,7 @@
  * batches; until then the Friends card offers a working "Invite" share instead of fake people.
  */
 import { getCurrentUser, getUserStats, subscribe } from './state/store.js';
-import { getProfile, openStreakSheet, toast, escapeHTML } from './shell.js';
+import { getProfile, openStreakSheet, toast, escapeHTML, openSignIn } from './shell.js';
 import { myAvatarHTML, saveMyAvatar, getMyAvatar } from './avatar-store-v2.js';
 import { openAvatarEditor } from './avatar-editor-v2.js';
 import { computeBadges, previewBadges, medallionHTML, openAchievementsPanel } from './achievements-v2.js';
@@ -101,7 +101,7 @@ export function renderProfileScreen(container, { navigate, onOpenSettings, openA
           <p>Sign in to see your streak, XP and achievements.</p>
           <button type="button" class="sq-btn-primary" id="sq-pf-signin">Sign in</button>
         </div>`;
-      container.querySelector('#sq-pf-signin')?.addEventListener('click', () => window.showScreen?.('landing'));
+      container.querySelector('#sq-pf-signin')?.addEventListener('click', () => openSignIn('login'));
       return;
     }
 

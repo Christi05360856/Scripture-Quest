@@ -136,6 +136,15 @@ export function refreshBellDots() {
 }
 
 /* ---------- toast + bottom sheet ---------- */
+/** Opens the sign-in sheet from anywhere (it lives at the page root, above every screen). */
+export function openSignIn(tab = 'login') {
+  const modal = document.getElementById('auth-modal');
+  if (!modal) { window.showScreen?.('landing'); return; }
+  try { window.SQ?.switchAuthTab?.(tab); } catch (_) { /* tab switch is cosmetic */ }
+  modal.classList.remove('hidden');
+  document.getElementById(tab === 'register' ? 'reg-name' : 'login-email')?.focus?.();
+}
+
 export function toast(message, { duration = 2600, type = 'info' } = {}) {
   let el = document.getElementById('sq-toast');
   if (!el) {
@@ -524,6 +533,12 @@ export function initPhaseAShell({ navigate } = {}) {
   const settingsCtx = {
     escapeHTML, toast, STORAGE_KEYS, getProfile, saveProfilePatch, getThemeChoice, applyTheme,
     signOut: () => {
+      // Demo mode has no real Firebase session: restart the app signed out so the front door can be previewed.
+      if (document.documentElement.dataset.sqDemo === '1') {
+        try { sessionStorage.setItem('sq_demo_out', '1'); } catch (_) { /* ignore */ }
+        window.location.reload();
+        return;
+      }
       if (typeof window.sqSignOut === 'function') window.sqSignOut();
     }
   };

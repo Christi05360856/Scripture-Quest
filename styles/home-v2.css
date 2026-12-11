@@ -84,6 +84,11 @@
 .sq-hm-chips li > button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .sq-hm-chips b { color: var(--sq-text-primary); font-weight: 800; font-variant-numeric: tabular-nums; }
 
+/* signed-out prompt */
+.sq-hm-signin { display: grid; gap: var(--sq-space-3); padding: var(--sq-space-4) var(--sq-space-5); background: var(--sq-primary-soft); border: 1px solid var(--sq-primary-muted); border-radius: var(--sq-radius-2xl); }
+.sq-hm-signin strong { display: block; font-size: var(--sq-text-md); font-weight: 800; }
+.sq-hm-signin span { display: block; margin-top: 2px; color: var(--sq-text-secondary); font-size: var(--sq-text-sm); }
+
 /* ---------------------------------------------------------------- daily quiz hero */
 .sq-hm-quiz {
   overflow: hidden;
