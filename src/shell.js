@@ -12,6 +12,7 @@ import '../styles/front-door-v2.css';
 import '../styles/avatar-v2.css';
 import '../styles/settings-v2.css';
 import '../styles/profile-v2.css';
+import '../styles/friends-v2.css';
 import { MASCOT_COPY, renderMascot } from './mascot.js';
 import { getOnboardingProfile } from './onboarding-v2.js';
 import { setTheme, getCurrentTheme } from './services/theme.service.js';
@@ -32,7 +33,7 @@ const STORAGE_KEYS = {
 const NUDGE_SESSION_KEY = 'sq_v2_nudge_shown';
 const READING_STATE_KEY = 'sq_v2_bible_reading_state';
 const MAIN_TABS = ['home', 'learn', 'quiz', 'groups', 'profile'];
-const TAB_ALIAS = { battles: 'profile', badges: 'profile', rewards: 'profile', ranks: 'profile', leaderboard: 'profile', revisions: 'learn' };
+const TAB_ALIAS = { friends: 'profile', battles: 'profile', badges: 'profile', rewards: 'profile', ranks: 'profile', leaderboard: 'profile', revisions: 'learn' };
 
 const NT_CHAPTERS = {
   Matthew: 28, Mark: 16, Luke: 24, John: 21, Acts: 28, Romans: 16, '1 Corinthians': 16, '2 Corinthians': 13,
@@ -524,7 +525,6 @@ export function initPhaseAShell({ navigate } = {}) {
     escapeHTML, toast, STORAGE_KEYS, getProfile, saveProfilePatch, getThemeChoice, applyTheme,
     signOut: () => {
       if (typeof window.sqSignOut === 'function') window.sqSignOut();
-      document.getElementById('sq-prelogin-modal')?.classList.remove('sq-hidden');
     }
   };
 

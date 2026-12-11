@@ -12,7 +12,7 @@
 
 /* ---------------------------------------------------------------- splash */
 #screen-loading.sq-fd-splash {
-  position: fixed; inset: 0; z-index: 200;
+  position: fixed; inset: 0; z-index: 400;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: var(--sq-space-4);
   background: var(--sq-gradient-hero);
@@ -32,6 +32,15 @@
 .sq-fd-splash-bar span { display: block; width: 40%; height: 100%; border-radius: inherit; background: #fff; animation: sq-fd-slide 1.2s ease-in-out infinite; }
 @keyframes sq-fd-float { 50% { transform: translateY(-8px); } }
 @keyframes sq-fd-slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+
+/* The legacy screens must cover the v2 shell completely (shell nav is z-index 200, modals 500). */
+#screen-landing,
+#screen-onboarding-intro,
+#screen-notification-gate {
+  position: fixed; inset: 0; z-index: 300;
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+  background: var(--sq-bg-canvas);
+}
 
 /* ---------------------------------------------------------------- landing */
 #screen-landing.sq-fd-landing,

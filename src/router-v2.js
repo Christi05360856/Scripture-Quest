@@ -4,6 +4,7 @@ import { renderAssessmentAndRevisions } from './assessment-revisions-v2.js';
 import { renderDailyQuizRunner } from './quiz-v2.js';
 import { enqueueIncomingChallenge } from './challenge-queue-v2.js';
 import { renderProfileScreen } from './profile-v2.js';
+import { renderFriendsScreen } from './friends-v2.js';
 import { renderBattlesAndRewards } from './battles-rewards-v2.js';
 import { renderLeaderboardScreen } from './leaderboard-v2.js';
 import { renderCommunitiesDiscovery } from './communities-v2.js';
@@ -12,7 +13,7 @@ import { getOnboardingProfile } from './onboarding-v2.js';
 import { syncPhaseAShellState, renderBackButton, setImmersive } from './shell.js';
 
 const MAIN_SCREENS = ['home', 'learn', 'groups', 'profile'];
-const PARENT = { battles: 'profile', badges: 'profile', revisions: 'home' }; // ranks returns to wherever it was opened from
+const PARENT = { battles: 'profile', badges: 'profile', friends: 'profile', revisions: 'home' }; // ranks returns to wherever it was opened from
 const ALIASES = { path: 'learn', journey: 'learn', rewards: 'badges', leaderboard: 'ranks' };
 
 let activeRoute = null;
@@ -164,6 +165,11 @@ export function routeV2Screen(screenName = 'home', params = {}) {
       onOpenSettings: (opts) => window.sqShell?.openSettings?.(opts),
       openAchievements: clean === 'badges'
     });
+    return;
+  }
+
+  if (clean === 'friends') {
+    renderFriendsScreen(host, { navigate: (s, p) => routeV2Screen(s, p) });
     return;
   }
 

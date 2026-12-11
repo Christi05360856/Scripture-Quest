@@ -1,10 +1,14 @@
 import { routeV2Screen } from './router-v2.js';
 import { initPhaseAShell, syncPhaseAShellState } from './shell.js';
 import { renderHomeDashboard } from './home-v2.js';
+import { isDemo, startDemoAuth } from './demo-v2.js';
 document.addEventListener("DOMContentLoaded", () => {
   initPhaseAShell({ navigate: routeV2Screen });
   routeV2Screen("home");
-  document.getElementById("screen-loading")?.classList.add("hidden", "sq-hidden");
+  // The splash now stays up until Firebase reports whether someone is signed in (see sqHideSplash in the
+  // auth listener below), so signed-out visitors land on the front door instead of a half-loaded app.
+  window.sqHideSplash = () => document.getElementById("screen-loading")?.classList.add("hidden", "sq-hidden");
+  setTimeout(window.sqHideSplash, 8000); // safety net: never trap anyone on the splash
   if (typeof window.showScreen === "function" && !window.__sqV2Wrapped) {
     const prev = window.showScreen;
     window.showScreen = function(name, params) {
@@ -287,11 +291,14 @@ function _routeAfterAuth() {
 // AUTH LISTENER
 // ============================================================
 
-initAuthListener(
+(isDemo() ? startDemoAuth : initAuthListener)(
 
   // ── SIGNED IN ──────────────────────────────────────────
   async (user, profile, stats) => {
     await initTheme(profile);
+    window.sqHideSplash?.();
+    // Demo mode (dev only): skip every Firestore side effect and go straight to the app flow.
+    if (user?.isDemo) { _routeAfterAuth(); return; }
     checkNewWeek();
     checkAndShowAnnouncements().catch(e => console.warn('[Announce]', e.message));
 
@@ -324,9 +331,10 @@ initAuthListener(
       clearChallengeFromURL();
     }
 
-    // Show path screen with the auth-prompt overlay.
+    // Signed-out visitors see the v2 front door (landing → sign-in sheet).
     // Onboarding is intentionally NOT shown before registration.
-    showScreen('path');
+    window.sqHideSplash?.();
+    showScreen('landing');
 
     // Make sure the auth prompt is visible and content is hidden
     document.getElementById('auth-section')?.classList.remove('hidden');

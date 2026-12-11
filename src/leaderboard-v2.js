@@ -9,7 +9,10 @@ import { getCurrentUser, getLeaderboardCache } from './state/store.js';
 import { subscribeLeaderboard, unsubscribeLeaderboard } from './services/leaderboard.service.js';
 import { LEADERBOARD_MAX_DISPLAY } from './utils/constants.js';
 import { getNextWeekStart, ensureWeekEpochLoaded } from './utils/week.js';
+import { isDemo, demoLeaderboard } from './demo-v2.js';
 import { renderMascot } from './mascot.js';
+import { avatarHTML } from './avatar-v2.js';
+import { getMyAvatar } from './avatar-store-v2.js';
 import { escapeHTML } from './shell.js';
 
 const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
@@ -31,22 +34,13 @@ function fmtLeft(ms) {
   return `${Math.max(1, m)}m`;
 }
 
-function hueFor(id = '') {
-  let h = 0;
-  for (let i = 0; i < id.length; i += 1) h = (h * 31 + id.charCodeAt(i)) % 360;
-  return h;
-}
-
-function initials(name = '') {
-  const parts = String(name).trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return '?';
-  return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
-}
-
 const num = (n) => Number(n || 0).toLocaleString();
 
 function avatar(entry, cls = '') {
-  return `<span class="sq-lb-av ${cls}" style="--h:${hueFor(entry.userId)}" aria-hidden="true">${escapeHTML(initials(entry.displayName))}</span>`;
+  const px = cls === 'xl' ? 74 : cls === 'lg' ? 58 : 44;
+  const mine = entry.userId && entry.userId === getCurrentUser()?.uid;
+  const who = mine ? getMyAvatar() : (entry.userId || entry.displayName || 'guest');
+  return `<span class="sq-lb-av ${cls}" aria-hidden="true">${avatarHTML(who, { size: px, seed: entry.userId || '' })}</span>`;
 }
 
 /* ---------------------------------------------------------------- screen */
@@ -212,6 +206,11 @@ export function renderLeaderboardScreen(container, { navigate, onChallenge } = {
   if (Array.isArray(cached) && cached.length) { S.entries = cached; S.loading = false; }
   paint();
 
+  if (isDemo()) {
+    S.entries = demoLeaderboard();
+    S.loading = false;
+    paint();
+  } else
   // The week id depends on the admin-configured epoch, so load it BEFORE subscribing.
   Promise.resolve(ensureWeekEpochLoaded()).catch(() => {}).then(() => {
     if (!alive()) return;
@@ -236,4 +235,10 @@ export function renderLeaderboardScreen(container, { navigate, onChallenge } = {
   }, 6000);
 
   S.timer = setInterval(tickLeft, 60000);
+
+  const onAvatar = () => {
+    if (!alive()) { window.removeEventListener('sq:avatar-changed', onAvatar); return; }
+    paint();
+  };
+  window.addEventListener('sq:avatar-changed', onAvatar);
 }

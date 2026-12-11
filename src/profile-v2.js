@@ -11,6 +11,8 @@ import { myAvatarHTML, saveMyAvatar, getMyAvatar } from './avatar-store-v2.js';
 import { openAvatarEditor } from './avatar-editor-v2.js';
 import { computeBadges, previewBadges, medallionHTML, openAchievementsPanel } from './achievements-v2.js';
 import { renderMascot } from './mascot.js';
+import { avatarHTML } from './avatar-v2.js';
+import { getFriendsApi } from './friends-data-v2.js';
 
 const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
 const PEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
@@ -49,8 +51,38 @@ export function renderProfileScreen(container, { navigate, onOpenSettings, openA
   if (!container) return;
 
   const alive = () => container.isConnected && container.querySelector('[data-sq-pf]');
-  const S = { first: true };
+  const S = { first: true, friends: null };
+  const friendsApi = getFriendsApi();
   const openSettings = (opts) => (typeof onOpenSettings === 'function' ? onOpenSettings(opts) : window.sqShell?.openSettings?.(opts));
+
+  function friendsSection() {
+    if (!friendsApi.available) {
+      return `
+        <section class="sq-pf-friends sq-pf-in" style="--d:4" aria-label="Friends">
+          <div class="sq-pf-friends-art" aria-hidden="true">${renderMascot({ size: 72, mood: 'happy' })}</div>
+          <div class="sq-pf-friends-body">
+            <h2>Read it together</h2>
+            <p>Friends are on the way. Invite someone now and you’ll be first to connect.</p>
+          </div>
+          <button type="button" class="sq-btn-primary" id="sq-pf-invite-2">${SHARE}<span>Invite friends</span></button>
+        </section>`;
+    }
+    const f = S.friends;
+    const stack = f && f.friends.length
+      ? `<div class="sq-pf-stack" aria-hidden="true">${f.friends.slice(0, 4).map((x) => `<span>${avatarHTML(x.id, { size: 40, seed: x.id })}</span>`).join('')}</div>`
+      : '<div class="sq-pf-stack is-empty" aria-hidden="true"><span></span><span></span><span></span></div>';
+    const count = f ? f.friends.length : 0;
+    const reqs = f ? f.incoming.length : 0;
+    return `
+      <button type="button" class="sq-pf-friends sq-pf-friends--live sq-pf-in" style="--d:4" id="sq-pf-friends-open" aria-label="Open friends${reqs ? `, ${reqs} new requests` : ''}">
+        ${stack}
+        <span class="sq-pf-friends-body">
+          <h2>Friends</h2>
+          <p>${f ? (count ? `${count} ${count === 1 ? 'friend' : 'friends'}` : 'Add people you read with') : 'Loading…'}${reqs ? ` · <b class="sq-pf-req">${reqs} new</b>` : ''}</p>
+        </span>
+        <span class="sq-pf-chev" aria-hidden="true">${CHEV}</span>
+      </button>`;
+  }
 
   function paint() {
     const user = getCurrentUser();
@@ -132,14 +164,7 @@ export function renderProfileScreen(container, { navigate, onOpenSettings, openA
           </ul>
         </section>
 
-        <section class="sq-pf-friends sq-pf-in" style="--d:4" aria-label="Friends">
-          <div class="sq-pf-friends-art" aria-hidden="true">${renderMascot({ size: 72, mood: 'happy' })}</div>
-          <div class="sq-pf-friends-body">
-            <h2>Read it together</h2>
-            <p>Friends are on the way. Invite someone now and you’ll be first to connect.</p>
-          </div>
-          <button type="button" class="sq-btn-primary" id="sq-pf-invite-2">${SHARE}<span>Invite friends</span></button>
-        </section>
+        ${friendsSection()}
       </div>`;
     S.first = false;
     bind(stats);
@@ -151,6 +176,7 @@ export function renderProfileScreen(container, { navigate, onOpenSettings, openA
     q('#sq-pf-edit')?.addEventListener('click', () => openSettings({ view: 'profile' }));
     q('#sq-pf-invite')?.addEventListener('click', invite);
     q('#sq-pf-invite-2')?.addEventListener('click', invite);
+    q('#sq-pf-friends-open')?.addEventListener('click', () => (typeof navigate === 'function' ? navigate('friends') : window.showScreen?.('friends')));
     q('#sq-pf-streak')?.addEventListener('click', () => openStreakSheet(Number(stats.currentStreak) || 0));
     q('#sq-pf-av')?.addEventListener('click', () => openAvatarEditor({
       initial: getMyAvatar(),
@@ -166,6 +192,9 @@ export function renderProfileScreen(container, { navigate, onOpenSettings, openA
   }
 
   paint();
+  if (friendsApi.available) {
+    friendsApi.snapshot().then((snap) => { S.friends = snap; if (alive()) paint(); }).catch(() => {});
+  }
   if (openAchievements) openAchievementsPanel(getUserStats() || {});
 
   const unsub = subscribe('auth', () => {
