@@ -11,6 +11,7 @@ import '../styles/chrome-v2.css';
 import '../styles/front-door-v2.css';
 import '../styles/avatar-v2.css';
 import '../styles/settings-v2.css';
+import '../styles/profile-v2.css';
 import { MASCOT_COPY, renderMascot } from './mascot.js';
 import { getOnboardingProfile } from './onboarding-v2.js';
 import { setTheme, getCurrentTheme } from './services/theme.service.js';
@@ -530,7 +531,7 @@ export function initPhaseAShell({ navigate } = {}) {
   window.sqShell = {
     showLoading: (visible = true) => document.getElementById('sq-loading-screen')?.classList.toggle('sq-hidden', !visible),
     showPreLoginPrompt: (visible = true) => document.getElementById('sq-prelogin-modal')?.classList.toggle('sq-hidden', !visible),
-    openSettings: () => openSettingsV2(settingsCtx),
+    openSettings: (opts) => openSettingsV2(settingsCtx, opts),
     openNotifications,
     openStreak: (streak, friends) => openStreakSheet(streak, friends),
     setImmersive,

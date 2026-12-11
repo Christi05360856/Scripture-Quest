@@ -3,7 +3,7 @@ import { renderBibleLearningView } from './bible-learning-v2.js';
 import { renderAssessmentAndRevisions } from './assessment-revisions-v2.js';
 import { renderDailyQuizRunner } from './quiz-v2.js';
 import { enqueueIncomingChallenge } from './challenge-queue-v2.js';
-import { renderProfileAndFriends } from './profile-social-v2.js';
+import { renderProfileScreen } from './profile-v2.js';
 import { renderBattlesAndRewards } from './battles-rewards-v2.js';
 import { renderLeaderboardScreen } from './leaderboard-v2.js';
 import { renderCommunitiesDiscovery } from './communities-v2.js';
@@ -158,11 +158,11 @@ export function routeV2Screen(screenName = 'home', params = {}) {
     return;
   }
 
-  if (clean === 'profile') {
-    renderProfileAndFriends(host, {
-      user: window.sqCurrentUser || null,
-      onNavigate: (sub, p) => routeV2Screen(sub, p),
-      onOpenSettings: () => window.sqShell?.openSettings?.()
+  if (clean === 'profile' || clean === 'badges') {
+    renderProfileScreen(host, {
+      navigate: (sub, p) => routeV2Screen(sub, p),
+      onOpenSettings: (opts) => window.sqShell?.openSettings?.(opts),
+      openAchievements: clean === 'badges'
     });
     return;
   }
@@ -181,7 +181,7 @@ export function routeV2Screen(screenName = 'home', params = {}) {
     return;
   }
 
-  if (clean === 'battles' || clean === 'badges') {
+  if (clean === 'battles') {
     renderBattlesAndRewards(host, {
       section: clean,
       badgeId: params?.badgeId || null,

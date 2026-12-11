@@ -31,7 +31,7 @@ export function validateName(raw) {
   return { ok: true, name };
 }
 
-export function openSettingsV2(ctx) {
+export function openSettingsV2(ctx, { view: startView = 'main' } = {}) {
   const {
     escapeHTML, toast, STORAGE_KEYS, getProfile, saveProfilePatch,
     getThemeChoice, applyTheme, signOut
@@ -196,6 +196,6 @@ export function openSettingsV2(ctx) {
     nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); nameInput.blur(); } });
   }
 
-  paint('main');
+  paint(startView === 'profile' ? 'profile' : 'main');
   return { close };
 }
