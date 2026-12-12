@@ -84,13 +84,9 @@
 .sq-hm-chips li > button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .sq-hm-chips b { color: var(--sq-text-primary); font-weight: 800; font-variant-numeric: tabular-nums; }
 
-/* signed-out prompt */
-.sq-hm-signin { display: grid; gap: var(--sq-space-3); padding: var(--sq-space-4) var(--sq-space-5); background: var(--sq-primary-soft); border: 1px solid var(--sq-primary-muted); border-radius: var(--sq-radius-2xl); }
-.sq-hm-signin strong { display: block; font-size: var(--sq-text-md); font-weight: 800; }
-.sq-hm-signin span { display: block; margin-top: 2px; color: var(--sq-text-secondary); font-size: var(--sq-text-sm); }
-
 /* ---------------------------------------------------------------- daily quiz hero */
 .sq-hm-quiz {
+  position: relative;
   overflow: hidden;
   border-radius: var(--sq-radius-2xl);
   background: var(--sq-gradient-hero);
@@ -130,6 +126,32 @@
 .sq-hm-quiz-cta:active { transform: scale(0.98); }
 .sq-hm-quiz-cta svg { width: 18px; height: 18px; }
 
+/* Completed quiz: sleeping emojis float up inside the card only */
+.sq-hm-sleep {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+.sq-hm-sleep i {
+  position: absolute;
+  bottom: 18%;
+  left: 18%;
+  font-style: normal;
+  font-size: 1.1rem;
+  opacity: 0;
+  animation: sq-hm-sleep-float 4.2s ease-in-out infinite;
+}
+.sq-hm-sleep i:nth-child(2) { left: 42%; font-size: 0.95rem; animation-delay: 1.1s; }
+.sq-hm-sleep i:nth-child(3) { left: 68%; font-size: 1.25rem; animation-delay: 2.2s; }
+@keyframes sq-hm-sleep-float {
+  0%   { transform: translateY(8px) scale(0.7); opacity: 0; }
+  18%  { opacity: 0.85; }
+  55%  { transform: translateY(-42px) scale(1); opacity: 0.55; }
+  100% { transform: translateY(-70px) scale(0.9); opacity: 0; }
+}
+
 /* ---------------------------------------------------------------- cards */
 .sq-hm-card {
   display: block;
@@ -146,7 +168,53 @@
 button.sq-hm-card { cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform var(--sq-duration-fast); }
 button.sq-hm-card:active { transform: scale(0.99); }
 
-/* streak */
+/* streak + animated fire edge */
+.sq-hm-streak {
+  position: relative;
+  isolation: isolate;
+  border-color: transparent;
+  background: transparent;
+  padding: 2px; /* room for the fire ring */
+  overflow: hidden;
+}
+.sq-hm-streak-inner {
+  position: relative;
+  z-index: 1;
+  padding: calc(var(--sq-space-5) - 2px);
+  border-radius: calc(var(--sq-radius-2xl) - 1px);
+  background: var(--sq-bg-surface);
+}
+.sq-hm-fire-edge {
+  position: absolute;
+  inset: -40%;
+  z-index: 0;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0%,
+    #FDBA74 8%,
+    #F97316 14%,
+    #EF4444 20%,
+    #FBBF24 26%,
+    transparent 34%,
+    transparent 100%
+  );
+  animation: sq-hm-fire-spin 3.6s linear infinite;
+  opacity: 0.95;
+}
+.sq-hm-streak::after {
+  /* soft outer glow, GPU-friendly */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 1px rgba(249, 115, 22, 0.35), 0 0 18px rgba(249, 115, 22, 0.22);
+  pointer-events: none;
+  z-index: 2;
+}
+@keyframes sq-hm-fire-spin {
+  to { transform: rotate(360deg); }
+}
+
 .sq-hm-streak-top { display: flex; align-items: center; gap: var(--sq-space-3); }
 .sq-hm-flame { font-size: 2rem; line-height: 1; }
 .sq-hm-streak-top div { display: grid; }
@@ -168,15 +236,55 @@ button.sq-hm-card:active { transform: scale(0.99); }
 .sq-hm-week li.is-today.is-on span { box-shadow: 0 0 0 2px var(--sq-bg-surface), 0 0 0 4px var(--sq-accent); }
 .sq-hm-week small { color: var(--sq-text-muted); font-size: 0.6875rem; font-weight: var(--sq-weight-bold); }
 
-/* reading */
+/* reading + oil-lamp progress marker */
 .sq-hm-read-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sq-space-3); }
 .sq-hm-read small { display: block; color: var(--sq-text-muted); font-size: var(--sq-text-xs); font-weight: var(--sq-weight-bold); letter-spacing: 0.06em; text-transform: uppercase; }
 .sq-hm-read h3 { margin: 4px 0 0; font-size: var(--sq-text-xl); font-weight: 800; letter-spacing: -0.02em; }
 .sq-hm-pct { color: var(--sq-primary); font-size: var(--sq-text-xl); font-weight: 800; font-variant-numeric: tabular-nums; }
-.sq-hm-prog { height: 8px; margin: var(--sq-space-4) 0 var(--sq-space-2); border-radius: var(--sq-radius-full); background: var(--sq-bg-subtle); overflow: hidden; }
-.sq-hm-prog span { display: block; height: 100%; border-radius: inherit; background: var(--sq-primary); }
+.sq-hm-prog {
+  position: relative;
+  height: 10px;
+  margin: var(--sq-space-5) 0 var(--sq-space-3);
+  border-radius: var(--sq-radius-full);
+  background: var(--sq-bg-subtle);
+  overflow: visible; /* marker sits on the track */
+}
+.sq-hm-prog-fill {
+  display: block; height: 100%; border-radius: inherit;
+  background: linear-gradient(90deg, var(--sq-primary), #60A5FA);
+  transition: width 0.45s var(--sq-ease, ease);
+}
+.sq-hm-prog-marker {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+  pointer-events: none;
+  transition: left 0.45s var(--sq-ease, ease);
+}
+.sq-hm-lamp {
+  display: grid; place-items: center;
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  background: var(--sq-bg-surface);
+  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.25), 0 0 0 2px rgba(37, 99, 235, 0.15);
+  font-size: 0.95rem;
+  line-height: 1;
+  animation: sq-hm-lamp-bob 2.4s ease-in-out infinite;
+}
+@keyframes sq-hm-lamp-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
 .sq-hm-read p { margin: 0 0 var(--sq-space-4); color: var(--sq-text-muted); font-size: var(--sq-text-sm); }
 .sq-hm-read-actions { display: grid; grid-template-columns: 1fr auto; gap: var(--sq-space-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sq-hm-fire-edge { animation: none; }
+  .sq-hm-sleep i { animation: none; opacity: 0.55; transform: none; }
+  .sq-hm-lamp { animation: none; }
+}
 .sq-hm-read-actions .sq-btn-secondary { padding: 0 var(--sq-space-5); }
 
 /* rank */

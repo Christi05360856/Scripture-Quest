@@ -94,8 +94,14 @@ export function renderHomeDashboard(container, { navigate, offline = (typeof nav
     const dots = left === null ? '' : `<span class="sq-hm-dots" aria-hidden="true">${
       Array.from({ length: MAX_QUIZZES_PER_DAY }, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('')}</span>`;
 
+    // Completed state: soft 💤 / 😴 emerge from the card (overflow clips them to the card).
+    const sleepFx = blocked
+      ? `<span class="sq-hm-sleep" aria-hidden="true"><i>💤</i><i>💤</i><i>😴</i></span>`
+      : '';
+
     return `
       <section class="sq-hm-quiz sq-hm-in ${blocked ? 'is-done' : ''}" style="--d:1" aria-label="Daily quiz">
+        ${sleepFx}
         <div class="sq-hm-quiz-body">
           <div class="sq-hm-quiz-text">
             <small>${blocked ? 'Come back tomorrow' : 'Today’s challenge'}</small>
@@ -126,25 +132,36 @@ export function renderHomeDashboard(container, { navigate, offline = (typeof nav
       : takenToday ? 'Today is done — your streak is safe.'
       : 'Finish a quiz today to keep it going.';
 
+    // Animated fire border via CSS on .sq-hm-streak (thin moving glow).
     return `
-      <button type="button" class="sq-hm-card sq-hm-streak sq-hm-in" style="--d:2" id="sq-hm-streak-card" aria-label="Open streak details">
-        <div class="sq-hm-streak-top">
-          <span class="sq-hm-flame" aria-hidden="true">🔥</span>
-          <div><strong>${streak}-day streak</strong><span>${msg}</span></div>
+      <button type="button" class="sq-hm-card sq-hm-streak sq-hm-in has-fire-edge" style="--d:2" id="sq-hm-streak-card" aria-label="Open streak details">
+        <span class="sq-hm-fire-edge" aria-hidden="true"></span>
+        <div class="sq-hm-streak-inner">
+          <div class="sq-hm-streak-top">
+            <span class="sq-hm-flame" aria-hidden="true">🔥</span>
+            <div><strong>${streak}-day streak</strong><span>${msg}</span></div>
+          </div>
+          <ol class="sq-hm-week">${days}</ol>
         </div>
-        <ol class="sq-hm-week">${days}</ol>
       </button>`;
   }
 
   function readingCard() {
     const r = getReadingSummary();
+    const pct = Math.max(0, Math.min(100, Number(r.pct) || 0));
+    // Oil-lamp marker sits at the current progress position along the bar.
     return `
       <section class="sq-hm-card sq-hm-read sq-hm-in" style="--d:3" aria-label="Continue reading">
         <div class="sq-hm-read-head">
           <div><small>This month’s book</small><h3>${escapeHTML(r.book)}</h3></div>
-          <span class="sq-hm-pct">${r.pct}%</span>
+          <span class="sq-hm-pct">${pct}%</span>
         </div>
-        <div class="sq-hm-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${r.pct}"><span style="width:${r.pct}%"></span></div>
+        <div class="sq-hm-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
+          <span class="sq-hm-prog-fill" style="width:${pct}%"></span>
+          <span class="sq-hm-prog-marker" style="left:${pct}%" aria-hidden="true" title="Your place in the book">
+            <span class="sq-hm-lamp">🪔</span>
+          </span>
+        </div>
         <p>Chapter ${r.day} of ${r.total}</p>
         <div class="sq-hm-read-actions">
           <button type="button" class="sq-btn-primary" id="sq-hm-read">Continue reading</button>
