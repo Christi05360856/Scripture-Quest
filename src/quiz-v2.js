@@ -6,7 +6,7 @@
  * Mobile-first: one question per screen, big touch targets, sticky action bar.
  */
 import { renderMascot } from './mascot.js';
-import { escapeHTML, openSheet, closeSheet, toast, openSignIn } from './shell.js';
+import { escapeHTML, openSheet, closeSheet, toast, renderStreakUnlockScreen } from './shell.js';
 import {
   TOTAL_QUESTIONS, QUIZ_DURATION_SECS, MAX_QUIZZES_PER_DAY,
   INSTANT_FEEDBACK_AVAILABLE, revealAnswer,
@@ -110,14 +110,6 @@ export function renderDailyQuizRunner(container, { onFinish } = {}) {
 
   /* ============================================================ LOBBY */
   async function showLobby() {
-    // Safety net: if anything ever re-enters the lobby in a tight loop, stop instead of freezing the page.
-    const t = Date.now();
-    S.recent = (S.recent || []).filter((x) => t - x < 4000);
-    S.recent.push(t);
-    if (S.recent.length > 4) {
-      showError('Something kept restarting the quiz. Please go back and try again.', { lobby: true });
-      return;
-    }
     teardown();
     mount(`
       <div class="sq-q-skel" aria-busy="true" aria-label="Loading quiz">
@@ -151,51 +143,30 @@ export function renderDailyQuizRunner(container, { onFinish } = {}) {
     const { limit, resume } = S;
     const left = limit?.blocked ? 0 : (limit?.remaining ?? MAX_QUIZZES_PER_DAY);
 
-    // Signed out: the service reports { blocked: true, reason: 'not_logged_in' } with no reset time.
-    // This is NOT "done for today" — it needs its own screen (and must never poll for a countdown).
-    if (limit?.reason === 'not_logged_in') {
-      mount(`
-        <div class="sq-lobby sq-reveal">
-          <div class="sq-lobby-mascot">${renderMascot({ size: 120, mood: 'happy' })}</div>
-          <h1 class="sq-lobby-title">Sign in to play</h1>
-          <p class="sq-lobby-sub">Your daily quiz, streak and XP are saved to your account.</p>
-          <div class="sq-lobby-actions">
-            <button type="button" class="sq-btn-primary" id="sq-quiz-signin">Sign in</button>
-            <button type="button" class="sq-q-ghost" id="sq-quiz-home">Not now</button>
-          </div>
-        </div>`, 'lobby');
-      container.querySelector('#sq-quiz-signin')?.addEventListener('click', () => openSignIn('login'));
-      container.querySelector('#sq-quiz-home')?.addEventListener('click', () => done({ left: true }));
-      return;
-    }
-
     if (limit?.blocked && !resume) {
-      const target = limit.nextQuizTime ? new Date(limit.nextQuizTime).getTime() : NaN;
-      const hasClock = Number.isFinite(target);
       mount(`
         <div class="sq-lobby sq-reveal">
           <div class="sq-lobby-mascot">${renderMascot({ size: 120, mood: 'sleepy' })}</div>
           <h1 class="sq-lobby-title">You’re all done for today</h1>
           <p class="sq-lobby-sub">Both quizzes are complete. Rest well — your next one unlocks at midnight.</p>
-          ${hasClock ? `<div class="sq-countdown" role="timer" aria-label="Time until next quiz">
+          <div class="sq-countdown" role="timer" aria-label="Time until next quiz">
             <span class="sq-countdown-label">Next quiz in</span>
             <span class="sq-countdown-time" id="sq-lobby-countdown">--:--:--</span>
-          </div>` : ''}
+          </div>
           <div class="sq-lobby-actions">
             <button type="button" class="sq-btn-primary" id="sq-quiz-home">Back to home</button>
           </div>
         </div>`, 'lobby');
-      if (hasClock) {
-        const el = container.querySelector('#sq-lobby-countdown');
-        const tick = () => {
-          if (!alive() || !el) { clearInterval(S.timerId); return; }
-          const ms = target - Date.now();
-          el.textContent = ms > 0 ? fmtCountdown(ms) : 'Ready now';
-          if (ms <= 0) { clearInterval(S.timerId); setTimeout(() => { if (alive()) showLobby(); }, 1500); }
-        };
-        tick();
-        S.timerId = setInterval(tick, 1000);
-      }
+      const target = limit.nextQuizTime ? new Date(limit.nextQuizTime).getTime() : 0;
+      const el = container.querySelector('#sq-lobby-countdown');
+      const tick = () => {
+        if (!alive() || !el) { clearInterval(S.timerId); return; }
+        const ms = target - Date.now();
+        el.textContent = ms > 0 ? fmtCountdown(ms) : 'Ready now';
+        if (ms <= 0) { clearInterval(S.timerId); showLobby(); }
+      };
+      tick();
+      S.timerId = setInterval(tick, 1000);
       container.querySelector('#sq-quiz-home')?.addEventListener('click', () => done({ limited: true }));
       return;
     }
@@ -597,7 +568,7 @@ export function renderDailyQuizRunner(container, { onFinish } = {}) {
         <p class="sq-r-attempts sq-reveal" style="--i:3" id="sq-r-attempts"></p>
 
         <div class="sq-r-actions sq-reveal" style="--i:4">
-          <button type="button" class="sq-btn-primary" id="sq-r-home">Back to home</button>
+          <button type="button" class="sq-btn-primary" id="sq-r-continue">Continue</button>
         </div>
       </div>`, 'result');
 
@@ -608,8 +579,11 @@ export function renderDailyQuizRunner(container, { onFinish } = {}) {
       countUp(container.querySelector('#sq-r-xp'), xp, { duration: 1000 });
     });
 
-    container.querySelector('#sq-r-home')?.addEventListener('click', () =>
-      done({ score, total, pct, xp }));
+    // Result → streak unlock transition → leaderboard (issue #10).
+    // Animation only plays when the submit result says a streak was earned.
+    container.querySelector('#sq-r-continue')?.addEventListener('click', () => {
+      showStreakUnlock({ score, total, pct, xp });
+    });
 
     if (typeof window.sqFlushQueuedChallenges === 'function') window.sqFlushQueuedChallenges();
 
@@ -619,6 +593,31 @@ export function renderDailyQuizRunner(container, { onFinish } = {}) {
       el.textContent = left > 0
         ? `${left} quiz attempt${left === 1 ? '' : 's'} left today`
         : 'That was your last quiz today — see you tomorrow!';
+    });
+  }
+
+  function showStreakUnlock(payload = {}) {
+    const r = S.result || {};
+    const streak = Number(r.streak) || 0;
+    const streakBroken = Boolean(r.streakBroken);
+    // Earned only when the server/demo result reports a positive, unbroken streak.
+    const earned = streak > 0 && !streakBroken;
+
+    teardown();
+    S.stage = 'streak-unlock';
+    container.innerHTML = `<div class="sq-quiz sq-quiz--streak-unlock" data-sq-quiz></div>`;
+    const host = container.querySelector('[data-sq-quiz]');
+    renderStreakUnlockScreen(host, {
+      streak,
+      earned,
+      streakBroken,
+      onContinue: () => {
+        // Prefer leaderboard; fall back to home via onFinish.
+        if (typeof window.sqRouteV2 === 'function') {
+          window.sqRouteV2('ranks');
+        }
+        done({ ...payload, streak, streakBroken });
+      }
     });
   }
 

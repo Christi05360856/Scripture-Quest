@@ -334,24 +334,51 @@ export function openNotifications() {
   }
 }
 
-export function openStreakSheet(streak = 7, friends = []) {
+/**
+ * Build month calendar cells: ice (unclaimed) vs fire (completed streak days).
+ * @param {number} streak current streak length
+ * @param {{ unlockToday?: boolean, previewOnly?: boolean }} opts
+ *   unlockToday — today's cell starts as ice so the unlock animation can play
+ *   previewOnly — don't mark today as fire yet (same as unlockToday for initial paint)
+ */
+export function buildStreakCalendarCells(streak = 0, opts = {}) {
   const now = new Date();
   const y = now.getFullYear();
   const m = now.getMonth();
+  const today = now.getDate();
   const firstDow = new Date(y, m, 1).getDay();
   const daysInMonth = new Date(y, m + 1, 0).getDate();
   const active = new Set();
   for (let i = 0; i < streak; i += 1) {
     const d = new Date(now);
-    d.setDate(now.getDate() - i);
+    d.setDate(today - i);
     if (d.getMonth() === m && d.getFullYear() === y) active.add(d.getDate());
   }
-  const cells = [];
-  for (let i = 0; i < firstDow; i += 1) cells.push('<span></span>');
-  for (let d = 1; d <= daysInMonth; d += 1) {
-    cells.push(`<span class="sq-cal-day ${active.has(d) ? 'is-on' : ''} ${d === now.getDate() ? 'is-today' : ''}">${d}</span>`);
-  }
+  // If we are about to animate today's unlock, keep today as ice initially.
+  if (opts.unlockToday || opts.previewOnly) active.delete(today);
 
+  const cells = [];
+  for (let i = 0; i < firstDow; i += 1) cells.push('<span class="sq-cal-pad"></span>');
+  for (let d = 1; d <= daysInMonth; d += 1) {
+    const isToday = d === today;
+    const isFire = active.has(d);
+    const isFuture = d > today;
+    let cls = 'sq-cal-day';
+    if (isFire) cls += ' is-on is-fire';
+    else if (!isFuture) cls += ' is-ice';
+    if (isToday) cls += ' is-today';
+    if (isToday && (opts.unlockToday || opts.previewOnly)) cls += ' is-pending-unlock';
+    cells.push(`<span class="${cls}" data-day="${d}"><span class="sq-cal-num">${d}</span><span class="sq-cal-fx" aria-hidden="true"></span></span>`);
+  }
+  return {
+    monthLabel: now.toLocaleString('en', { month: 'long', year: 'numeric' }),
+    cellsHtml: cells.join(''),
+    today
+  };
+}
+
+export function openStreakSheet(streak = 7, friends = []) {
+  const { monthLabel, cellsHtml } = buildStreakCalendarCells(streak);
   const best = Math.max(streak, Number(getUserStats?.()?.longestStreak || 0));
   const personal = `
     <div class="sq-streak-hero" style="text-align:center;color:#fff;">
@@ -363,12 +390,13 @@ export function openStreakSheet(streak = 7, friends = []) {
       <div><strong>${streak}</strong><span>Current</span></div>
       <div><strong>${best}</strong><span>Best</span></div>
     </div>
-    <div class="sq-card">
-      <div class="sq-cal-head">${now.toLocaleString('en', { month: 'long', year: 'numeric' })}</div>
-      <div class="sq-cal-grid">
+    <div class="sq-card sq-streak-cal-card">
+      <div class="sq-cal-head">${monthLabel}</div>
+      <div class="sq-cal-grid" aria-label="Streak calendar">
         ${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d) => `<span class="sq-cal-dow">${d}</span>`).join('')}
-        ${cells.join('')}
+        ${cellsHtml}
       </div>
+      <p class="sq-cal-legend"><span class="sq-cal-leg is-ice">Ice = waiting</span><span class="sq-cal-leg is-fire">Fire = claimed</span></p>
     </div>
     <button type="button" id="sq-streak-go" class="sq-btn-primary" style="width:100%;margin-top:16px;">Take today’s quiz</button>
   `;
@@ -405,6 +433,88 @@ export function openStreakSheet(streak = 7, friends = []) {
         });
       });
     }
+  });
+}
+
+/**
+ * Post-quiz streak unlock screen: ice calendar → crack/shatter today's cell → flame.
+ * Only animates when `earned` is true (real or demo streak eligibility from submit result).
+ * Continue goes to leaderboard (or caller-provided onContinue).
+ */
+export function renderStreakUnlockScreen(container, {
+  streak = 0,
+  earned = false,
+  streakBroken = false,
+  onContinue
+} = {}) {
+  if (!container) return;
+
+  const showUnlock = Boolean(earned) && !streakBroken && streak > 0;
+  const { monthLabel, cellsHtml } = buildStreakCalendarCells(showUnlock ? streak : Math.max(0, streak - 1), {
+    unlockToday: showUnlock
+  });
+
+  container.innerHTML = `
+    <div class="sq-streak-unlock" data-sq-streak-unlock>
+      <header class="sq-su-head">
+        <p class="sq-su-kicker">${showUnlock ? 'Streak unlocked' : 'Streak'}</p>
+        <h1>${showUnlock ? `${streak}-day streak` : (streakBroken ? 'Fresh start' : `${streak || 0}-day streak`)}</h1>
+        <p class="sq-su-sub">${showUnlock
+          ? 'Watch the ice break — today’s flame is yours.'
+          : (streakBroken ? 'Complete a quiz tomorrow to start again.' : 'Keep showing up.')}</p>
+      </header>
+
+      <div class="sq-su-cal sq-card">
+        <div class="sq-cal-head">${monthLabel}</div>
+        <div class="sq-cal-grid" id="sq-su-grid" aria-label="Streak calendar">
+          ${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d) => `<span class="sq-cal-dow">${d}</span>`).join('')}
+          ${cellsHtml}
+        </div>
+      </div>
+
+      <div class="sq-su-actions">
+        <button type="button" class="sq-btn-glass" id="sq-su-continue" ${showUnlock ? 'disabled' : ''}>
+          Continue
+        </button>
+      </div>
+    </div>`;
+
+  const continueBtn = container.querySelector('#sq-su-continue');
+  const go = () => {
+    if (typeof onContinue === 'function') onContinue();
+    else if (typeof window.sqRouteV2 === 'function') window.sqRouteV2('ranks');
+  };
+  continueBtn?.addEventListener('click', go);
+
+  if (!showUnlock) return;
+
+  // Play ice → crack → fire on today's cell, then enable Continue.
+  const pending = container.querySelector('.sq-cal-day.is-pending-unlock');
+  if (!pending) {
+    continueBtn.disabled = false;
+    return;
+  }
+
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) {
+    pending.classList.remove('is-ice', 'is-pending-unlock');
+    pending.classList.add('is-on', 'is-fire');
+    continueBtn.disabled = false;
+    return;
+  }
+
+  requestAnimationFrame(() => {
+    pending.classList.add('is-cracking');
+    setTimeout(() => {
+      pending.classList.remove('is-cracking', 'is-ice', 'is-pending-unlock');
+      pending.classList.add('is-shattering');
+      setTimeout(() => {
+        pending.classList.remove('is-shattering');
+        pending.classList.add('is-on', 'is-fire', 'is-ignite');
+        continueBtn.disabled = false;
+        continueBtn.classList.add('is-ready');
+      }, 520);
+    }, 700);
   });
 }
 
