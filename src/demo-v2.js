@@ -1,21 +1,43 @@
 /**
- * ScriptureQuest v2 — Demo mode (development only)
+ * ScriptureQuest v2 — Demo mode (development + Vercel preview deployments only)
  *
  * Lets every screen be previewed without signing in or touching Firebase:
- *   npm run dev  →  open  http://localhost:5173/?demo=1     (turn off with ?demo=0)
+ *   open your dev URL or Vercel preview URL with  ?demo=1      (turn off with ?demo=0)
+ *   ?demo=out   starts signed out so you can see the landing page and sign-in sheet
  *
- * It is hard-disabled in production builds (`import.meta.env.DEV` is false there), so a real
- * user can never switch it on. All demo data lives in this file.
+ * It can only run when ONE of these is true:
+ *   • `npm run dev` (import.meta.env.DEV)
+ *   • the build was made with the env var VITE_ENABLE_DEMO=1
+ *   • the page is on a Vercel *preview* address (…-git-<branch>-… or …-<hash>-….vercel.app,
+ *     never the production alias or a custom domain)
+ * and the URL has asked for it. A real production site can never switch it on.
  */
 import { setState } from './state/store.js';
 
 const KEY = 'sq_demo';
 
+/** True on `npm run dev`, on builds made with VITE_ENABLE_DEMO=1, and on Vercel preview URLs. */
+export function demoAllowed() {
+  try {
+    if (import.meta.env?.DEV) return true;
+    if (import.meta.env?.VITE_ENABLE_DEMO === '1') return true;
+    const host = window.location.hostname;
+    if (!host.endsWith('.vercel.app')) return false;
+    const branchPreview = host.includes('-git-') && !/-git-(main|master)-/.test(host);
+    const deployPreview = /-[a-z0-9]{9}-[a-z0-9-]+\.vercel\.app$/.test(host);
+    return branchPreview || deployPreview;
+  } catch (_) {
+    return false;
+  }
+}
+
 export function isDemo() {
   try {
-    if (!import.meta.env?.DEV) return false;
+    if (!demoAllowed()) return false;
     const q = new URLSearchParams(window.location.search);
-    if (q.get('demo') === '0') { localStorage.removeItem(KEY); return false; }
+    const flag = q.get('demo');
+    if (flag === '0') { localStorage.removeItem(KEY); sessionStorage.removeItem('sq_demo_out'); return false; }
+    if (flag === 'out') { localStorage.setItem(KEY, '1'); sessionStorage.setItem('sq_demo_out', '1'); return true; }
     if (q.has('demo')) { localStorage.setItem(KEY, '1'); return true; }
     return localStorage.getItem(KEY) === '1';
   } catch (_) {
@@ -37,7 +59,47 @@ export const DEMO_STATS = {
   quizzesTaken: 11, bestScore: 93, perfectScores: 1, topThreeFinishes: 0
 };
 
-export function startDemoAuth(onLogin) {
+function showDemoBadge() {
+  if (document.getElementById('sq-demo-badge')) return;
+  const b = document.createElement('div');
+  b.id = 'sq-demo-badge';
+  b.textContent = 'DEMO PREVIEW';
+  b.setAttribute('aria-hidden', 'true');
+  b.style.cssText = 'position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:2000;padding:2px 10px;border-radius:99px;'
+    + 'background:#F59E0B;color:#1F2937;font:800 10px/1.6 system-ui,sans-serif;letter-spacing:.08em;pointer-events:none;opacity:.92';
+  document.body.appendChild(b);
+}
+
+function addPreviewButton() {
+  const actions = document.querySelector('.sq-fd-actions');
+  if (!actions || document.getElementById('sq-demo-enter')) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = 'sq-demo-enter';
+  btn.className = 'sq-fd-link';
+  btn.textContent = 'Preview as demo user';
+  btn.addEventListener('click', () => {
+    try { sessionStorage.removeItem('sq_demo_out'); } catch (_) { /* ignore */ }
+    window.location.reload();
+  });
+  actions.appendChild(btn);
+}
+
+export function startDemoAuth(onLogin, onLogout) {
+  document.documentElement.dataset.sqDemo = '1';
+  showDemoBadge();
+  try {
+    // ?replay=1 clears the "already seen" flags so the notification prompt and onboarding show again.
+    if (new URLSearchParams(window.location.search).has('replay')) {
+      ['sq_onboarding_seen_v1', 'sq_notif_gate_seen_v1'].forEach((k) => localStorage.removeItem(k));
+    }
+    if (sessionStorage.getItem('sq_demo_out') === '1') {
+      // Start signed out so the landing screen and sign-in sheet can be previewed.
+      setState('auth', { user: null, profile: null, stats: null, ready: true, loading: false });
+      Promise.resolve().then(() => { addPreviewButton(); if (typeof onLogout === 'function') onLogout(); });
+      return () => {};
+    }
+  } catch (_) { /* storage unavailable: fall through to the signed-in demo */ }
   const profile = { displayName: DEMO_USER.displayName };
   const stats = { ...DEMO_STATS };
   setState('auth', { user: DEMO_USER, profile, stats, ready: true, loading: false });
