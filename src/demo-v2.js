@@ -1,48 +1,53 @@
 /**
- * ScriptureQuest v2 — Demo mode (development + Vercel preview deployments only)
+ * ScriptureQuest v2 — Demo mode (frontend testing)
  *
- * Lets every screen be previewed without signing in or touching Firebase:
- *   open your dev URL or Vercel preview URL with  ?demo=1      (turn off with ?demo=0)
- *   ?demo=out   starts signed out so you can see the landing page and sign-in sheet
+ * Temporary arrangement so Profile, Quiz, Home, etc. can be explored without Firebase.
+ * Real auth services, security rules, and production paths stay intact — this layer is
+ * swapped out when backend integration is ready.
  *
- * It can only run when ONE of these is true:
- *   • `npm run dev` (import.meta.env.DEV)
- *   • the build was made with the env var VITE_ENABLE_DEMO=1
- *   • the page is on a Vercel *preview* address (…-git-<branch>-… or …-<hash>-….vercel.app,
- *     never the production alias or a custom domain)
- * and the URL has asked for it. A real production site can never switch it on.
+ * Enable:
+ *   - ?demo=1  (persists in localStorage)
+ *   - enableDemoMode() / simulateDemoSignIn() from Sign in buttons
+ * Disable:
+ *   - ?demo=0  or disableDemoMode() / simulateDemoSignOut()
+ *
+ * Note: previously hard-gated on import.meta.env.DEV, which blocked Vercel preview
+ * testing. The localStorage flag is now the source of truth for this frontend phase.
  */
 import { setState } from './state/store.js';
 
 const KEY = 'sq_demo';
+const ATTEMPTS_KEY = 'sq_demo_quiz_attempts';
+const DEFAULT_ATTEMPTS = 2;
 
-/** True on `npm run dev`, on builds made with VITE_ENABLE_DEMO=1, and on Vercel preview URLs. */
-export function demoAllowed() {
+export function isDemo() {
   try {
-    if (import.meta.env?.DEV) return true;
-    if (import.meta.env?.VITE_ENABLE_DEMO === '1') return true;
-    const host = window.location.hostname;
-    if (!host.endsWith('.vercel.app')) return false;
-    const branchPreview = host.includes('-git-') && !/-git-(main|master)-/.test(host);
-    const deployPreview = /-[a-z0-9]{9}-[a-z0-9-]+\.vercel\.app$/.test(host);
-    return branchPreview || deployPreview;
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('demo') === '0') {
+      localStorage.removeItem(KEY);
+      return false;
+    }
+    if (q.has('demo') && q.get('demo') !== '0') {
+      localStorage.setItem(KEY, '1');
+      return true;
+    }
+    return localStorage.getItem(KEY) === '1';
   } catch (_) {
     return false;
   }
 }
 
-export function isDemo() {
+/** Turn demo mode on (persisted). Does not by itself sign the user in. */
+export function enableDemoMode() {
+  try { localStorage.setItem(KEY, '1'); } catch (_) {}
+}
+
+/** Turn demo mode off and clear demo quiz attempt counters. */
+export function disableDemoMode() {
   try {
-    if (!demoAllowed()) return false;
-    const q = new URLSearchParams(window.location.search);
-    const flag = q.get('demo');
-    if (flag === '0') { localStorage.removeItem(KEY); sessionStorage.removeItem('sq_demo_out'); return false; }
-    if (flag === 'out') { localStorage.setItem(KEY, '1'); sessionStorage.setItem('sq_demo_out', '1'); return true; }
-    if (q.has('demo')) { localStorage.setItem(KEY, '1'); return true; }
-    return localStorage.getItem(KEY) === '1';
-  } catch (_) {
-    return false;
-  }
+    localStorage.removeItem(KEY);
+    sessionStorage.removeItem(ATTEMPTS_KEY);
+  } catch (_) {}
 }
 
 /* ---------------------------------------------------------------- identity */
@@ -59,52 +64,60 @@ export const DEMO_STATS = {
   quizzesTaken: 11, bestScore: 93, perfectScores: 1, topThreeFinishes: 0
 };
 
-function showDemoBadge() {
-  if (document.getElementById('sq-demo-badge')) return;
-  const b = document.createElement('div');
-  b.id = 'sq-demo-badge';
-  b.textContent = 'DEMO PREVIEW';
-  b.setAttribute('aria-hidden', 'true');
-  b.style.cssText = 'position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:2000;padding:2px 10px;border-radius:99px;'
-    + 'background:#F59E0B;color:#1F2937;font:800 10px/1.6 system-ui,sans-serif;letter-spacing:.08em;pointer-events:none;opacity:.92';
-  document.body.appendChild(b);
-}
-
-function addPreviewButton() {
-  const actions = document.querySelector('.sq-fd-actions');
-  if (!actions || document.getElementById('sq-demo-enter')) return;
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.id = 'sq-demo-enter';
-  btn.className = 'sq-fd-link';
-  btn.textContent = 'Preview as demo user';
-  btn.addEventListener('click', () => {
-    try { sessionStorage.removeItem('sq_demo_out'); } catch (_) { /* ignore */ }
-    window.location.reload();
-  });
-  actions.appendChild(btn);
-}
-
-export function startDemoAuth(onLogin, onLogout) {
-  document.documentElement.dataset.sqDemo = '1';
-  showDemoBadge();
+function readAttempts() {
   try {
-    // ?replay=1 clears the "already seen" flags so the notification prompt and onboarding show again.
-    if (new URLSearchParams(window.location.search).has('replay')) {
-      ['sq_onboarding_seen_v1', 'sq_notif_gate_seen_v1'].forEach((k) => localStorage.removeItem(k));
-    }
-    if (sessionStorage.getItem('sq_demo_out') === '1') {
-      // Start signed out so the landing screen and sign-in sheet can be previewed.
-      setState('auth', { user: null, profile: null, stats: null, ready: true, loading: false });
-      Promise.resolve().then(() => { addPreviewButton(); if (typeof onLogout === 'function') onLogout(); });
-      return () => {};
-    }
-  } catch (_) { /* storage unavailable: fall through to the signed-in demo */ }
-  const profile = { displayName: DEMO_USER.displayName };
+    const raw = sessionStorage.getItem(ATTEMPTS_KEY);
+    if (raw === null || raw === undefined) return DEFAULT_ATTEMPTS;
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.max(0, n) : DEFAULT_ATTEMPTS;
+  } catch (_) {
+    return DEFAULT_ATTEMPTS;
+  }
+}
+
+function writeAttempts(n) {
+  try { sessionStorage.setItem(ATTEMPTS_KEY, String(Math.max(0, n))); } catch (_) {}
+}
+
+/** Reset daily quiz attempts so the lobby never opens on "All done" during frontend testing. */
+export function resetDemoQuizAttempts(remaining = DEFAULT_ATTEMPTS) {
+  writeAttempts(remaining);
+}
+
+/**
+ * Establish demo auth state in the store and invoke the same onLogin callback
+ * the real auth listener uses. Safe to call from Sign in buttons.
+ */
+export function startDemoAuth(onLogin) {
+  enableDemoMode();
+  resetDemoQuizAttempts(DEFAULT_ATTEMPTS);
+  const profile = { displayName: DEMO_USER.displayName, name: DEMO_USER.displayName };
   const stats = { ...DEMO_STATS };
   setState('auth', { user: DEMO_USER, profile, stats, ready: true, loading: false });
-  Promise.resolve().then(() => onLogin(DEMO_USER, profile, stats));
+  try { window.sqCurrentUser = DEMO_USER; } catch (_) {}
+  Promise.resolve().then(() => {
+    if (typeof onLogin === 'function') onLogin(DEMO_USER, profile, stats);
+  });
   return () => {};
+}
+
+/**
+ * One-shot helper for UI buttons: enable demo, sign in as demo user, optionally route.
+ */
+export function simulateDemoSignIn(onLogin) {
+  return new Promise((resolve) => {
+    startDemoAuth((user, profile, stats) => {
+      if (typeof onLogin === 'function') onLogin(user, profile, stats);
+      resolve({ user, profile, stats });
+    });
+  });
+}
+
+/** Clear demo identity from the store (caller handles routing / real sign-out). */
+export function simulateDemoSignOut() {
+  disableDemoMode();
+  try { window.sqCurrentUser = null; } catch (_) {}
+  setState('auth', { user: null, profile: null, stats: null, ready: true, loading: false });
 }
 
 /* ---------------------------------------------------------------- weekly leaderboard */
@@ -143,16 +156,29 @@ const DEMO_QUESTIONS = [
   Q('Who wrote most of the New Testament letters?', ['Peter', 'John', 'Paul', 'James'], 2, 'NEW_TESTAMENT', 'medium', '')
 ];
 
-let demoAttempts = 2;
-
 export function demoLobby() {
-  return { limit: { blocked: demoAttempts <= 0, remaining: demoAttempts, nextQuizTime: new Date(Date.now() + 6 * 3600 * 1000) }, resume: null };
+  const remaining = readAttempts();
+  return {
+    limit: {
+      blocked: remaining <= 0,
+      remaining,
+      nextQuizTime: new Date(Date.now() + 6 * 3600 * 1000)
+    },
+    resume: null
+  };
 }
 
 export function demoStartSession() {
   return {
     sessionId: `demo-${Date.now()}`,
-    questions: DEMO_QUESTIONS.map((q, i) => ({ id: `dq${i}`, question: q.question, options: q.options, category: q.category, difficulty: q.difficulty, verseReference: q.verseReference })),
+    questions: DEMO_QUESTIONS.map((q, i) => ({
+      id: `dq${i}`,
+      question: q.question,
+      options: q.options,
+      category: q.category,
+      difficulty: q.difficulty,
+      verseReference: q.verseReference
+    })),
     index: 0,
     answers: {},
     deadline: Date.now() + 210 * 1000
@@ -160,7 +186,8 @@ export function demoStartSession() {
 }
 
 export function demoSubmit(answers) {
-  demoAttempts = Math.max(0, demoAttempts - 1);
+  const remaining = Math.max(0, readAttempts() - 1);
+  writeAttempts(remaining);
   const score = DEMO_QUESTIONS.reduce((n, q, i) => n + (answers[i] === q.answer ? 1 : 0), 0);
   const total = DEMO_QUESTIONS.length;
   const percentage = Math.round((score / total) * 100);

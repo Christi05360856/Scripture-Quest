@@ -6,13 +6,14 @@
  * batches; until then the Friends card offers a working "Invite" share instead of fake people.
  */
 import { getCurrentUser, getUserStats, subscribe } from './state/store.js';
-import { getProfile, openStreakSheet, toast, escapeHTML, openSignIn } from './shell.js';
+import { getProfile, openStreakSheet, toast, escapeHTML } from './shell.js';
 import { myAvatarHTML, saveMyAvatar, getMyAvatar } from './avatar-store-v2.js';
 import { openAvatarEditor } from './avatar-editor-v2.js';
 import { computeBadges, previewBadges, medallionHTML, openAchievementsPanel } from './achievements-v2.js';
 import { renderMascot } from './mascot.js';
 import { avatarHTML } from './avatar-v2.js';
 import { getFriendsApi } from './friends-data-v2.js';
+import { simulateDemoSignIn, enableDemoMode, resetDemoQuizAttempts } from './demo-v2.js';
 
 const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
 const PEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
@@ -101,7 +102,15 @@ export function renderProfileScreen(container, { navigate, onOpenSettings, openA
           <p>Sign in to see your streak, XP and achievements.</p>
           <button type="button" class="sq-btn-primary" id="sq-pf-signin">Sign in</button>
         </div>`;
-      container.querySelector('#sq-pf-signin')?.addEventListener('click', () => openSignIn('login'));
+      // Frontend testing: Sign in simulates a demo session (no Firebase required).
+      container.querySelector('#sq-pf-signin')?.addEventListener('click', async () => {
+        enableDemoMode();
+        resetDemoQuizAttempts();
+        await simulateDemoSignIn(() => {
+          // Re-render with demo user now in the store.
+          if (container.isConnected) paint();
+        });
+      });
       return;
     }
 

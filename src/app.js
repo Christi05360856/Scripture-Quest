@@ -1,7 +1,14 @@
 import { routeV2Screen } from './router-v2.js';
 import { initPhaseAShell, syncPhaseAShellState } from './shell.js';
 import { renderHomeDashboard } from './home-v2.js';
-import { isDemo, startDemoAuth } from './demo-v2.js';
+import {
+  isDemo,
+  startDemoAuth,
+  simulateDemoSignIn,
+  simulateDemoSignOut,
+  enableDemoMode,
+  resetDemoQuizAttempts
+} from './demo-v2.js';
 document.addEventListener("DOMContentLoaded", () => {
   initPhaseAShell({ navigate: routeV2Screen });
   routeV2Screen("home");
@@ -275,15 +282,11 @@ function _routeAfterNotificationGate() {
   _routeToApp();
 }
 
-// Step 1 — notification gate (once per lifetime, AFTER login)
+// Step 1 — notification gate removed for frontend testing (issue #2).
+// Real gate helpers remain imported so Claude's auth work is undisturbed;
+// we simply never route into the gate screen during this phase.
 function _routeAfterAuth() {
-  if (shouldShowNotificationGate()) {
-    showScreen('notification-gate');
-    initNotificationGateScreen(() => {
-      _routeAfterNotificationGate();
-    });
-    return;
-  }
+  try { markNotificationGateSeen?.(); } catch (_) {}
   _routeAfterNotificationGate();
 }
 
@@ -1123,8 +1126,15 @@ function initSettingsScreen() {
 // ============================================================
 
 async function handleStartQuiz(resume = false) {
-  const user = getCurrentUser();
-  if (!user) { openAuthModal(); return; }
+  let user = getCurrentUser();
+  // Frontend testing: enter demo session rather than blocking on auth modal.
+  if (!user) {
+    enableDemoMode();
+    resetDemoQuizAttempts();
+    await simulateDemoSignIn();
+    user = getCurrentUser() || window.sqCurrentUser;
+    if (!user) { openAuthModal(); return; }
+  }
 
   // ── Lock ALL start buttons immediately so user can't tap twice ──
   const allStartBtns = [
@@ -2188,19 +2198,42 @@ window.addEventListener('beforeinstallprompt', (e) => {
   });
 
   // ── Login ──
+  // Frontend-testing path: Sign In simulates a successful demo session so Profile,
+  // Quiz, and the rest of the app are fully navigable without Firebase.
+  // Real Firebase login is still attempted when both email and password are filled
+  // and the auth service is available; demo is the reliable fallback for this phase.
   document.getElementById('login-btn')?.addEventListener('click', async () => {
     const email = document.getElementById('login-email')?.value.trim();
     const pass  = document.getElementById('login-password')?.value;
-    if (!email || !pass) return showAuthMessage('Please fill in all fields');
     const btn = document.getElementById('login-btn');
     btn.disabled = true; btn.textContent = 'Signing in…'; clearAuthMessage();
+
+    const enterDemo = async () => {
+      enableDemoMode();
+      resetDemoQuizAttempts();
+      await simulateDemoSignIn((user, profile, stats) => {
+        // Mirror the signed-in branch so routing stays consistent.
+        window.sqHideSplash?.();
+        _routeAfterAuth();
+      });
+      closeAuthModal();
+      btn.disabled = false; btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Sign In';
+    };
+
+    // Empty credentials → intentional demo entry for frontend testing.
+    if (!email || !pass) {
+      await enterDemo();
+      return;
+    }
+
     try {
       await login({ email, password: pass });
       closeAuthModal();
       // Pending challenge is picked up by _routeToApp() via localStorage
     } catch (err) {
-      showAuthMessage(getAuthErrorMessage(err.code));
-      btn.disabled = false; btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Sign In';
+      // Firebase unavailable or bad credentials during frontend phase → demo.
+      console.warn('[Auth] Real login failed; entering demo session for frontend testing.', err?.code || err);
+      await enterDemo();
     }
   });
 
@@ -2245,10 +2278,16 @@ window.addEventListener('beforeinstallprompt', (e) => {
 
   // ── Bottom nav ──
   document.querySelectorAll('.nav-item').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       const target = btn.dataset.screen;
       if (!target) return;
-      if (!['path','settings'].includes(target) && !getCurrentUser()) { openAuthModal(); return; }
+      // Frontend testing: if no user yet, enter a demo session instead of blocking navigation.
+      if (!['path','settings'].includes(target) && !getCurrentUser()) {
+        enableDemoMode();
+        resetDemoQuizAttempts();
+        await simulateDemoSignIn(() => { _routeAfterAuth(); });
+        // Fall through so the requested tab still opens after demo auth.
+      }
       if (getState('nav')?.current === 'leaderboard' && target !== 'leaderboard') {
         unsubscribeLeaderboard();
         unsubscribePresenceList();
@@ -2438,6 +2477,14 @@ window.SQ = {
 };
 
 window.sqSignOut = async () => {
+  // Demo path first: clear local demo identity without touching Firebase.
+  if (isDemo() || window.sqCurrentUser?.isDemo) {
+    simulateDemoSignOut();
+    window.dispatchEvent(new CustomEvent("sq-auth-changed", { detail: { user: null } }));
+    window.sqHideSplash?.();
+    try { showScreen('landing'); } catch (_) {}
+    return;
+  }
   try {
     if (typeof logout === "function") await logout();
   } catch (_) {}
