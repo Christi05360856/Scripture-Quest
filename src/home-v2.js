@@ -7,7 +7,7 @@
  */
 import { renderMascot } from './mascot.js';
 import {
-  getReadingSummary, openNotifications, openStreakSheet, refreshBellDots, escapeHTML, openSignIn
+  getReadingSummary, openNotifications, openStreakSheet, refreshBellDots, escapeHTML
 } from './shell.js';
 import { getCurrentUser, getUserProfile, getUserStats, subscribe, getLeaderboardCache } from './state/store.js';
 import { fetchLeaderboard, getUserRank } from './services/leaderboard.service.js';
@@ -165,7 +165,7 @@ export function renderHomeDashboard(container, { navigate, offline = (typeof nav
     return `
       <button type="button" class="sq-hm-card sq-hm-rank sq-hm-in" style="--d:4" id="sq-hm-rank" aria-label="Open leaderboard">
         <div class="sq-hm-rank-main">
-          <small>Weekly rank · resets in ${weekLeft()}</small>
+          <small>Weekly rank</small>
           <div class="sq-hm-rank-row"><strong>${big}</strong><span>${entry ? `${num(entry.points)} XP this week` : ''}</span></div>
           <p>${line}</p>
         </div>
@@ -200,11 +200,6 @@ export function renderHomeDashboard(container, { navigate, offline = (typeof nav
           <li><span>🎖️ <span>Level</span> <b>${level}</b></span></li>
         </ul>
 
-        ${user ? '' : `
-        <section class="sq-hm-signin sq-hm-in" style="--d:1" aria-label="Sign in">
-          <div><strong>Sign in to save your progress</strong><span>Your streak, XP and rank live in your account.</span></div>
-          <button type="button" class="sq-btn-primary" id="sq-hm-signin">Sign in</button>
-        </section>`}
         ${quizCard()}
         ${streakCard(stats)}
         ${readingCard()}
@@ -222,7 +217,6 @@ export function renderHomeDashboard(container, { navigate, offline = (typeof nav
     q('#sq-hm-streak')?.addEventListener('click', () => openStreakSheet(streak));
     q('#sq-hm-streak-card')?.addEventListener('click', () => openStreakSheet(streak));
     q('#sq-hm-quiz')?.addEventListener('click', () => go('quiz'));
-    q('#sq-hm-signin')?.addEventListener('click', () => openSignIn('login'));
     q('#sq-hm-read')?.addEventListener('click', () => go('learn'));
     q('#sq-hm-review')?.addEventListener('click', () => go('revisions'));
     q('#sq-hm-rank')?.addEventListener('click', () => go('ranks'));

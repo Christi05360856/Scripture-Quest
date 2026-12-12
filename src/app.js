@@ -12,9 +12,19 @@ import {
 document.addEventListener("DOMContentLoaded", () => {
   initPhaseAShell({ navigate: routeV2Screen });
   routeV2Screen("home");
-  // The splash now stays up until Firebase reports whether someone is signed in (see sqHideSplash in the
-  // auth listener below), so signed-out visitors land on the front door instead of a half-loaded app.
-  window.sqHideSplash = () => document.getElementById("screen-loading")?.classList.add("hidden", "sq-hidden");
+  // Splash stays until auth reports signed-in/out, with a short minimum so the progress
+  // bar is actually visible. No extra delay after real work is already done beyond that floor.
+  window.__sqSplashShownAt = Date.now();
+  window.sqHideSplash = () => {
+    const el = document.getElementById("screen-loading");
+    if (!el || el.classList.contains("hidden") || el.classList.contains("sq-hidden")) return;
+    const MIN_MS = 1400;
+    const elapsed = Date.now() - (window.__sqSplashShownAt || Date.now());
+    const wait = Math.max(0, MIN_MS - elapsed);
+    const hide = () => el.classList.add("hidden", "sq-hidden");
+    if (wait === 0) hide();
+    else setTimeout(hide, wait);
+  };
   setTimeout(window.sqHideSplash, 8000); // safety net: never trap anyone on the splash
   if (typeof window.showScreen === "function" && !window.__sqV2Wrapped) {
     const prev = window.showScreen;

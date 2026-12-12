@@ -28,10 +28,28 @@
 }
 .sq-fd-splash-mark svg { width: 48px; height: 48px; }
 .sq-fd-wordmark { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.03em; }
-.sq-fd-splash-bar { width: 120px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.25); overflow: hidden; }
-.sq-fd-splash-bar span { display: block; width: 40%; height: 100%; border-radius: inherit; background: #fff; animation: sq-fd-slide 1.2s ease-in-out infinite; }
+/* Progress bar: fills smoothly so the splash feels intentional, not instant. */
+.sq-fd-splash-bar {
+  width: 140px; height: 4px; border-radius: 4px;
+  background: rgba(255, 255, 255, 0.22); overflow: hidden;
+}
+.sq-fd-splash-bar span {
+  display: block; height: 100%; width: 0%; border-radius: inherit;
+  background: #fff;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.55);
+  animation: sq-fd-load-fill 1.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
 @keyframes sq-fd-float { 50% { transform: translateY(-8px); } }
-@keyframes sq-fd-slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+/* 0 → ~85% over 1.6s, then a soft settle — readable without delaying real startup. */
+@keyframes sq-fd-load-fill {
+  0%   { width: 0%; }
+  70%  { width: 78%; }
+  100% { width: 92%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sq-fd-splash-mark { animation: none; }
+  .sq-fd-splash-bar span { animation: none; width: 70%; }
+}
 
 /* The legacy screens must cover the v2 shell completely (shell nav is z-index 200, modals 500). */
 #screen-landing,

@@ -158,11 +158,10 @@ export function renderLeaderboardScreen(container, { navigate, onChallenge } = {
   function paint() {
     if (!alive() && !S.firstPaint) return;
     const entries = S.entries;
-    const end = getWeekEnd();
+    // Weekly reset countdown removed from the UI (issue #7); week logic remains for data.
     const head = `
       <header class="sq-lb-head">
         <h1>Weekly Leaderboard</h1>
-        <p>${CLOCK}<span>Resets in <b id="sq-lb-left">${fmtLeft(end - Date.now())}</b></span></p>
       </header>`;
 
     let body;
