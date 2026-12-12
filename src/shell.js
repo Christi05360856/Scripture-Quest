@@ -245,45 +245,93 @@ export function openSheet(html, { onMount, label = 'Dialog' } = {}) {
   return sheet;
 }
 
-export function openNotifications() {
-  const paintList = (sheet) => {
-    const feed = getFeed();
-    sheet.querySelector('#sq-notif-list').innerHTML = feed.length
-      ? feed.map((n) => `
-        <button type="button" class="sq-notif-item ${n.read ? '' : 'is-unread'}" data-nid="${n.id}">
-          <span class="sq-notif-icon">${n.icon}</span>
-          <span class="sq-notif-text"><strong>${escapeHTML(n.title)}</strong>${n.body ? `<small>${escapeHTML(n.body)}</small>` : ''}</span>
-          <span class="sq-notif-time">${escapeHTML(n.time)}</span>
-        </button>`).join('')
-      : '<p class="sq-notif-empty">You’re all caught up.</p>';
-  };
+/**
+ * Dedicated notifications page (issue #4).
+ * Informational only — tapping a notification marks it read and does not navigate.
+ */
+export function renderNotificationsPage(container, { onClose } = {}) {
+  if (!container) return;
 
-  openSheet(`
-    <div class="sq-sheet-head">
-      <h3>Notifications</h3>
-      <button type="button" id="sq-notif-readall" class="sq-btn-ghost">Mark all read</button>
-    </div>
-    <div id="sq-notif-list" class="sq-notif-list"></div>
-  `, {
-    onMount: (sheet) => {
-      paintList(sheet);
-      sheet.querySelector('#sq-notif-readall').addEventListener('click', () => {
-        saveFeed(getFeed().map((n) => ({ ...n, read: true })));
-        paintList(sheet);
-      });
-      sheet.querySelector('#sq-notif-list').addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-nid]');
-        if (!btn) return;
-        const feed = getFeed();
-        const item = feed.find((n) => n.id === btn.dataset.nid);
-        if (!item) return;
-        item.read = true;
-        saveFeed(feed);
-        closeSheet();
-        if (item.target && window.sqRouteV2) window.sqRouteV2(item.target);
-      });
+  const CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+  function listHtml(feed) {
+    if (!feed.length) {
+      return `<p class="sq-notif-empty">You’re all caught up.</p>`;
     }
-  });
+    return feed.map((n) => `
+      <article class="sq-notif-item ${n.read ? '' : 'is-unread'}" data-nid="${n.id}" role="listitem">
+        <span class="sq-notif-icon" aria-hidden="true">${n.icon}</span>
+        <span class="sq-notif-text">
+          <strong>${escapeHTML(n.title)}</strong>
+          ${n.body ? `<small>${escapeHTML(n.body)}</small>` : ''}
+        </span>
+        <span class="sq-notif-time">${escapeHTML(n.time)}</span>
+      </article>`).join('');
+  }
+
+  function paint() {
+    const feed = getFeed();
+    const unread = feed.filter((n) => !n.read).length;
+    container.innerHTML = `
+      <div class="sq-notif-page" data-sq-notif-page>
+        <header class="sq-notif-page-head">
+          <div class="sq-notif-page-titles">
+            <h1>Notifications</h1>
+            <p class="sq-notif-page-sub">${unread ? `${unread} unread` : 'All caught up'}</p>
+          </div>
+          <button type="button" class="sq-notif-close" id="sq-notif-close" aria-label="Close notifications">${CLOSE}</button>
+        </header>
+        <div class="sq-notif-page-toolbar">
+          <button type="button" id="sq-notif-readall" class="sq-btn-ghost" ${unread ? '' : 'disabled'}>Mark all read</button>
+        </div>
+        <div id="sq-notif-list" class="sq-notif-list" role="list">${listHtml(feed)}</div>
+      </div>`;
+
+    container.querySelector('#sq-notif-close')?.addEventListener('click', () => {
+      if (typeof onClose === 'function') onClose();
+      else if (typeof window.sqRouteV2 === 'function') window.sqRouteV2('home');
+    });
+
+    container.querySelector('#sq-notif-readall')?.addEventListener('click', () => {
+      saveFeed(getFeed().map((n) => ({ ...n, read: true })));
+      paint();
+    });
+
+    // Informational only: mark read on tap, never navigate away.
+    container.querySelector('#sq-notif-list')?.addEventListener('click', (e) => {
+      const row = e.target.closest('[data-nid]');
+      if (!row) return;
+      const feedNow = getFeed();
+      const item = feedNow.find((n) => n.id === row.dataset.nid);
+      if (!item || item.read) return;
+      item.read = true;
+      saveFeed(feedNow);
+      row.classList.remove('is-unread');
+      const sub = container.querySelector('.sq-notif-page-sub');
+      const left = feedNow.filter((n) => !n.read).length;
+      if (sub) sub.textContent = left ? `${left} unread` : 'All caught up';
+      const markAll = container.querySelector('#sq-notif-readall');
+      if (markAll) markAll.disabled = left === 0;
+    });
+  }
+
+  paint();
+}
+
+/** Opens the dedicated notifications page (no bottom sheet, no navigation on item tap). */
+export function openNotifications() {
+  if (typeof window.sqRouteV2 === 'function') {
+    window.sqRouteV2('notifications');
+    return;
+  }
+  const host = document.getElementById('sq-v2-viewport');
+  if (host) {
+    renderNotificationsPage(host, {
+      onClose: () => {
+        if (typeof window.sqRouteV2 === 'function') window.sqRouteV2('home');
+      }
+    });
+  }
 }
 
 export function openStreakSheet(streak = 7, friends = []) {

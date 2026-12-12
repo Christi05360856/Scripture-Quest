@@ -10,10 +10,10 @@ import { renderLeaderboardScreen } from './leaderboard-v2.js';
 import { renderCommunitiesDiscovery } from './communities-v2.js';
 import { renderCommunitySpace } from './community-room-v2.js';
 import { getOnboardingProfile } from './onboarding-v2.js';
-import { syncPhaseAShellState, renderBackButton, setImmersive } from './shell.js';
+import { syncPhaseAShellState, renderBackButton, setImmersive, renderNotificationsPage } from './shell.js';
 
 const MAIN_SCREENS = ['home', 'learn', 'groups', 'profile'];
-const PARENT = { battles: 'profile', badges: 'profile', friends: 'profile', revisions: 'home' }; // ranks returns to wherever it was opened from
+const PARENT = { battles: 'profile', badges: 'profile', friends: 'profile', revisions: 'home', notifications: 'home' };
 const ALIASES = { path: 'learn', journey: 'learn', rewards: 'badges', leaderboard: 'ranks' };
 
 let activeRoute = null;
@@ -183,6 +183,14 @@ export function routeV2Screen(screenName = 'home', params = {}) {
           { onReview: () => routeV2Screen('quiz') }
         );
       }
+    });
+    return;
+  }
+
+  if (clean === 'notifications') {
+    setImmersive(true);
+    renderNotificationsPage(host, {
+      onClose: () => routeV2Screen(PARENT.notifications || lastMain || 'home')
     });
     return;
   }
