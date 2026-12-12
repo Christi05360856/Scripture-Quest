@@ -13,11 +13,14 @@ import '../styles/avatar-v2.css';
 import '../styles/settings-v2.css';
 import '../styles/profile-v2.css';
 import '../styles/friends-v2.css';
+import '../styles/reader-v2.css';
 import { MASCOT_COPY, renderMascot } from './mascot.js';
 import { getOnboardingProfile } from './onboarding-v2.js';
 import { setTheme, getCurrentTheme } from './services/theme.service.js';
 import { getUserProfile, getUserStats } from './state/store.js';
 import { openSettingsV2 } from './settings-v2.js';
+import { readingSummary } from './reading-store-v2.js';
+import { getBookByName } from './bible/books.js';
 
 const STORAGE_KEYS = {
   theme: 'sq_v2_theme',
@@ -31,16 +34,8 @@ const STORAGE_KEYS = {
   feed: 'sq_v2_notif_feed'
 };
 const NUDGE_SESSION_KEY = 'sq_v2_nudge_shown';
-const READING_STATE_KEY = 'sq_v2_bible_reading_state';
 const MAIN_TABS = ['home', 'learn', 'quiz', 'groups', 'profile'];
 const TAB_ALIAS = { friends: 'profile', battles: 'profile', badges: 'profile', rewards: 'profile', ranks: 'profile', leaderboard: 'profile', revisions: 'learn' };
-
-const NT_CHAPTERS = {
-  Matthew: 28, Mark: 16, Luke: 24, John: 21, Acts: 28, Romans: 16, '1 Corinthians': 16, '2 Corinthians': 13,
-  Galatians: 6, Ephesians: 6, Philippians: 4, Colossians: 4, '1 Thessalonians': 5, '2 Thessalonians': 3,
-  '1 Timothy': 6, '2 Timothy': 4, Titus: 3, Philemon: 1, Hebrews: 13, James: 5, '1 Peter': 5, '2 Peter': 3,
-  '1 John': 5, '2 John': 1, '3 John': 1, Jude: 1, Revelation: 22
-};
 
 const SAMPLE_WEB_VERSE = {
   ref: 'Psalm 119:105 (WEB)',
@@ -88,18 +83,8 @@ export function saveProfile(profile) {
 
 /* ---------- reading summary shared by Home + Profile ---------- */
 export function getReadingSummary() {
-  const book = NT_CHAPTERS[getOnboardingProfile().monthlyBook] ? getOnboardingProfile().monthlyBook : 'Mark';
-  const total = NT_CHAPTERS[book];
-  let day = 4;
-  let done = 3;
-  try {
-    const raw = JSON.parse(localStorage.getItem(READING_STATE_KEY) || '{}');
-    if (raw.book === book && Array.isArray(raw.completedChapters)) {
-      done = raw.completedChapters.length;
-      day = Number(raw.currentChapter || 1);
-    }
-  } catch (_) {}
-  return { book, total, day, done, pct: Math.round((done / total) * 100) };
+  // The book in progress, or the one picked during onboarding, or Mark.
+  return readingSummary(getBookByName(getOnboardingProfile().monthlyBook)?.id);
 }
 
 /* ---------- notifications feed (sample data until wired to Firestore) ---------- */

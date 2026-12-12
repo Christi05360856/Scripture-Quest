@@ -72,7 +72,7 @@ export function renderHomeDashboard(container, { navigate, offline = (typeof nav
           <button type="button" class="sq-btn-secondary" id="sq-hm-retry">Try again</button>
         </div>
       </div>`;
-    container.querySelector('#sq-hm-read')?.addEventListener('click', () => go('learn'));
+    container.querySelector('#sq-hm-read')?.addEventListener('click', () => go('learn', { resume: true }));
     container.querySelector('#sq-hm-retry')?.addEventListener('click', () =>
       renderHomeDashboard(container, { navigate, offline: !navigator.onLine }));
     return;
@@ -153,7 +153,7 @@ export function renderHomeDashboard(container, { navigate, offline = (typeof nav
     return `
       <section class="sq-hm-card sq-hm-read sq-hm-in" style="--d:3" aria-label="Continue reading">
         <div class="sq-hm-read-head">
-          <div><small>This month’s book</small><h3>${escapeHTML(r.book)}</h3></div>
+          <div><small>Your reading</small><h3>${escapeHTML(r.book)}</h3></div>
           <span class="sq-hm-pct">${pct}%</span>
         </div>
         <div class="sq-hm-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
@@ -234,7 +234,7 @@ export function renderHomeDashboard(container, { navigate, offline = (typeof nav
     q('#sq-hm-streak')?.addEventListener('click', () => openStreakSheet(streak));
     q('#sq-hm-streak-card')?.addEventListener('click', () => openStreakSheet(streak));
     q('#sq-hm-quiz')?.addEventListener('click', () => go('quiz'));
-    q('#sq-hm-read')?.addEventListener('click', () => go('learn'));
+    q('#sq-hm-read')?.addEventListener('click', () => go('learn', { resume: true }));
     q('#sq-hm-review')?.addEventListener('click', () => go('revisions'));
     q('#sq-hm-rank')?.addEventListener('click', () => go('ranks'));
   }

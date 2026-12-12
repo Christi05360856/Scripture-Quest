@@ -211,6 +211,7 @@ export function renderLearnScreen(container, { navigate, params = {}, setImmersi
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
     onKey = (e) => {
+      if (!alive()) { detach(); return; } // another screen has taken over the container
       if (e.target?.tagName === 'INPUT' || document.getElementById('sq-sheet-root')) return;
       if (e.key === 'ArrowRight') go(next);
       if (e.key === 'ArrowLeft') go(prev);

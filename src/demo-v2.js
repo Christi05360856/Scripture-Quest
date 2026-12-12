@@ -91,6 +91,11 @@ export function resetDemoQuizAttempts(remaining = DEFAULT_ATTEMPTS) {
 export function startDemoAuth(onLogin) {
   enableDemoMode();
   resetDemoQuizAttempts(DEFAULT_ATTEMPTS);
+  try { // a little reading history so the Learn screen and Home card have something to show
+    if (!localStorage.getItem('sq_v2_reading')) {
+      localStorage.setItem('sq_v2_reading', JSON.stringify({ v: 1, read: { mark: [1, 2, 3], john: [1] }, last: { book: 'mark', chapter: 3, at: Date.now() }, size: 'md' }));
+    }
+  } catch (_) { /* ignore */ }
   const profile = { displayName: DEMO_USER.displayName, name: DEMO_USER.displayName };
   const stats = { ...DEMO_STATS };
   setState('auth', { user: DEMO_USER, profile, stats, ready: true, loading: false });

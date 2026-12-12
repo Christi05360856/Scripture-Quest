@@ -1,5 +1,6 @@
 import { renderHomeDashboard } from './home-v2.js';
-import { renderBibleLearningView } from './bible-learning-v2.js';
+import { renderLearnScreen } from './learn-v2.js';
+import { getBookByName } from './bible/books.js';
 import { renderAssessmentAndRevisions } from './assessment-revisions-v2.js';
 import { renderDailyQuizRunner } from './quiz-v2.js';
 import { enqueueIncomingChallenge } from './challenge-queue-v2.js';
@@ -104,27 +105,11 @@ export function routeV2Screen(screenName = 'home', params = {}) {
   }
 
   if (clean === 'learn') {
-    const backToLearn = () => routeV2Screen('learn');
-    renderBibleLearningView(host, {
-      user: window.sqCurrentUser || null,
+    const fallbackBook = getBookByName(getOnboardingProfile().monthlyBook)?.id;
+    renderLearnScreen(host, {
       navigate: routeV2Screen,
-      onOpenAssessment: ({ book, chapter } = {}) => {
-        setImmersive(true);
-        setupBack(host, backToLearn);
-        renderAssessmentAndRevisions(host, {
-          book: book || getOnboardingProfile().monthlyBook || 'Mark',
-          chapter,
-          onBack: backToLearn
-        });
-      },
-      onOpenRevisions: ({ book } = {}) => {
-        setImmersive(true);
-        setupBack(host, backToLearn);
-        renderAssessmentAndRevisions(host, {
-          book: book || getOnboardingProfile().monthlyBook || 'Mark',
-          onBack: backToLearn
-        });
-      }
+      params: { fallbackBook, ...params },
+      setImmersive
     });
     return;
   }
@@ -217,6 +202,8 @@ window.addEventListener('sq-auth-changed', (ev) => {
   window.sqCurrentUser = ev.detail?.user || null;
   if (activeRoute) {
     const currentScreen = activeRoute.split(':')[0] || 'home';
+    // Reading doesn't depend on the account; re-rendering would throw the reader out of their chapter.
+    if (currentScreen === 'learn') return;
     routeV2Screen(currentScreen);
   }
 });
