@@ -151,6 +151,37 @@ export function toast(message, { duration = 2600, type = 'info' } = {}) {
   el._t = setTimeout(() => el.classList.remove('is-visible'), duration);
 }
 
+/**
+ * Open sign-in for callers such as quiz-v2.
+ * Frontend testing: prefers the demo session path so Profile/Quiz stay reachable
+ * without Firebase. Falls back to the auth modal / SQ.openAuthModal when present.
+ * Real Firebase auth is unchanged — this only chooses how the UI enters a session.
+ */
+export function openSignIn() {
+  // Prefer explicit app helpers when available (wired in app.js).
+  if (typeof window.SQ?.openAuthModal === 'function') {
+    try { window.SQ.openAuthModal(); return; } catch (_) { /* fall through */ }
+  }
+  if (typeof window.openAuthModal === 'function') {
+    try { window.openAuthModal(); return; } catch (_) { /* fall through */ }
+  }
+  // Demo path used during frontend testing (Batch A).
+  import('./demo-v2.js')
+    .then((demo) => {
+      demo.enableDemoMode?.();
+      demo.resetDemoQuizAttempts?.();
+      return demo.simulateDemoSignIn?.(() => {
+        try { window.sqHideSplash?.(); } catch (_) {}
+        try { window.sqRouteV2?.('home'); } catch (_) {}
+        try { window.showScreen?.('path'); } catch (_) {}
+      });
+    })
+    .catch(() => {
+      // Last resort: show the auth modal markup if it exists.
+      document.getElementById('auth-modal')?.classList.remove('hidden');
+    });
+}
+
 let sheetPrevFocus = null;
 let sheetKeyHandler = null;
 
