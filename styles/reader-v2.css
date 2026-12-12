@@ -66,7 +66,7 @@
 .sq-ln-book.is-done .sq-ln-book-end { color: var(--sq-success); }
 
 /* chapter grid */
-.sq-ln-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--sq-space-2); }
+.sq-ln-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--sq-space-2); }
 .sq-ln-ch { position: relative; width: 100%; aspect-ratio: 1; display: grid; place-items: center; border: 1.5px solid var(--sq-border); border-radius: var(--sq-radius-lg); background: var(--sq-bg-surface); color: var(--sq-text-primary); font: inherit; font-size: var(--sq-text-md); font-weight: var(--sq-weight-bold); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .sq-ln-ch:active { transform: scale(0.94); }
 .sq-ln-ch.is-read { background: var(--sq-primary-soft); border-color: var(--sq-primary-muted); color: var(--sq-primary); }
@@ -132,3 +132,15 @@
 .sq-cd-actions { display: grid; gap: var(--sq-space-2); margin-top: var(--sq-space-6); }
 
 @media (min-width: 768px) { .sq-ln { padding-left: 0; padding-right: 0; } }
+
+/* The v1 base.css pads every <button> 14px 28px and lifts it on hover; undo that for the reader's controls. */
+button.sq-ln-ch, button.sq-ln-back, button.sq-rd-aa, button.sq-rd-step { padding: 0; min-width: 0; }
+button.sq-ln-tab { padding: 0 var(--sq-space-2); }
+button.sq-ln-ch:hover, button.sq-ln-back:hover, button.sq-rd-aa:hover, button.sq-rd-step:hover, button.sq-ln-tab:hover { transform: none; }
+
+/* oil-lamp marker: let it sit on top of the track */
+.sq-ln-bar { position: relative; overflow: visible; }
+.sq-ln-bar--lg { margin-top: var(--sq-space-5); }
+.sq-ln-book-main .sq-ln-bar { margin: 10px 0 4px; }
+.sq-ln-book-main .sq-hm-lamp { width: 20px; height: 20px; font-size: 0.7rem; }
+.sq-ln-continue .sq-ln-bar { margin: var(--sq-space-3) 0 var(--sq-space-2); }

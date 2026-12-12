@@ -18,6 +18,10 @@ const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const SEARCH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
 
+// Progress track with the same oil-lamp marker Home uses (styles in home-v2.css).
+const progressBar = (pct, cls = '', attrs = 'aria-hidden="true"') =>
+  `<span class="sq-ln-bar ${cls}" ${attrs}><i style="width:${pct}%"></i><span class="sq-hm-prog-marker" style="left:${pct}%" aria-hidden="true"><span class="sq-hm-lamp">🪔</span></span></span>`;
+
 const SIZE_LABEL = { sm: 'Small', md: 'Medium', lg: 'Large', xl: 'Extra large' };
 const TESTAMENT_TABS = [{ id: 'OT', label: 'Old Testament' }, { id: 'NT', label: 'New Testament' }];
 
@@ -66,7 +70,7 @@ export function renderLearnScreen(container, { navigate, params = {}, setImmersi
         <span class="sq-ln-continue-text">
           <small>${resume ? 'Continue reading' : 'Start reading'}</small>
           <strong>${escapeHTML(sum.book)} ${sum.day}</strong>
-          <span class="sq-ln-bar" aria-hidden="true"><i style="width:${sum.pct}%"></i></span>
+          ${progressBar(sum.pct)}
           <em>${sum.done} of ${sum.total} chapters read</em>
         </span>
         <span class="sq-ln-continue-go" aria-hidden="true">${CHEV}</span>
@@ -90,7 +94,7 @@ export function renderLearnScreen(container, { navigate, params = {}, setImmersi
               return `<li><button type="button" class="sq-ln-book ${done === b.chapters ? 'is-done' : ''}" data-book="${b.id}" ${ready ? '' : 'aria-disabled="true"'}>
                 <span class="sq-ln-book-main"><strong>${escapeHTML(b.name)}</strong>
                   <small>${b.chapters} ${b.chapters === 1 ? 'chapter' : 'chapters'}${done ? ` · ${done} read` : ''}${ready ? '' : ' · coming soon'}</small>
-                  ${done ? `<span class="sq-ln-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>` : ''}</span>
+                  ${done ? progressBar(pct) : ''}</span>
                 <span class="sq-ln-book-end" aria-hidden="true">${done === b.chapters ? CHECK : CHEV}</span>
               </button></li>`;
             }).join('')}
@@ -131,7 +135,7 @@ export function renderLearnScreen(container, { navigate, params = {}, setImmersi
         <button type="button" class="sq-ln-back" id="sq-ln-back" aria-label="Back to all books">${BACK}</button>
         <div><h1>${escapeHTML(book.name)}</h1><p>${read.size} of ${book.chapters} chapters read</p></div>
       </header>
-      <div class="sq-ln-bar sq-ln-bar--lg" role="progressbar" aria-valuemin="0" aria-valuemax="${book.chapters}" aria-valuenow="${read.size}"><i style="width:${pct}%"></i></div>
+      ${progressBar(pct, 'sq-ln-bar--lg', `role="progressbar" aria-label="Chapters read" aria-valuemin="0" aria-valuemax="${book.chapters}" aria-valuenow="${read.size}"`)}
       <button type="button" class="sq-btn-primary sq-ln-cta" id="sq-ln-go">${read.size === 0 ? 'Start reading' : read.size === book.chapters ? 'Read again from chapter 1' : `Continue at chapter ${nextUp}`}</button>
       <h2 class="sq-ln-group">Chapters</h2>
       <ol class="sq-ln-grid" aria-label="Chapters of ${escapeHTML(book.name)}">
@@ -254,7 +258,7 @@ export function renderLearnScreen(container, { navigate, params = {}, setImmersi
         <div class="sq-cd-badge" aria-hidden="true">${CHECK}</div>
         <h1>${finishedBook ? `You finished ${escapeHTML(book.name)}!` : `${escapeHTML(book.name)} ${chapter} complete`}</h1>
         <p class="sq-cd-sub">${done} of ${book.chapters} chapters read${finishedBook ? ' — what a milestone.' : '.'}</p>
-        <div class="sq-ln-bar sq-ln-bar--lg" aria-hidden="true"><i style="width:${Math.round((done / book.chapters) * 100)}%"></i></div>
+        ${progressBar(Math.round((done / book.chapters) * 100), 'sq-ln-bar--lg')}
       </section>
       ${lessons.length ? `<h2 class="sq-ln-group">Key lessons</h2>
       <div class="sq-cd-lessons">${lessons.map(lessonCard).join('')}</div>` : ''}
