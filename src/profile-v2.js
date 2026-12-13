@@ -15,6 +15,8 @@ import { avatarHTML } from './avatar-v2.js';
 import { getFriendsApi } from './friends-data-v2.js';
 import { simulateDemoSignIn, enableDemoMode, resetDemoQuizAttempts } from './demo-v2.js';
 
+import { cachedUsername, fetchUsername } from './services/username.service.js';
+
 const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
 const PEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 const SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>';
@@ -132,6 +134,7 @@ export function renderProfileScreen(container, { navigate, onOpenSettings, openA
               ${myAvatarHTML({ size: 112 })}<span class="sq-pf-pen" aria-hidden="true">${PEN}</span>
             </button>
             <h1>${escapeHTML(profile.name)}</h1>
+            <button type="button" class="sq-pf-user" id="sq-pf-user">${cachedUsername() ? `@${escapeHTML(cachedUsername())}` : 'Choose a username'}</button>
             ${formatJoined(user) ? `<p>${escapeHTML(formatJoined(user))}</p>` : ''}
             <div class="sq-pf-actions">
               <button type="button" class="sq-btn-secondary" id="sq-pf-edit">Edit profile</button>
@@ -181,6 +184,7 @@ export function renderProfileScreen(container, { navigate, onOpenSettings, openA
 
   function bind(stats) {
     const q = (s) => container.querySelector(s);
+    q('#sq-pf-user')?.addEventListener('click', () => openSettings({ view: 'profile' }));
     q('#sq-pf-gear')?.addEventListener('click', () => openSettings());
     q('#sq-pf-edit')?.addEventListener('click', () => openSettings({ view: 'profile' }));
     q('#sq-pf-invite')?.addEventListener('click', invite);
@@ -201,6 +205,13 @@ export function renderProfileScreen(container, { navigate, onOpenSettings, openA
   }
 
   paint();
+  const shown = cachedUsername();
+  fetchUsername().then((n) => { if (n !== shown && alive()) paint(); }).catch(() => {});
+  const onUsername = () => {
+    if (!container.isConnected) { window.removeEventListener('sq:username-changed', onUsername); return; }
+    paint();
+  };
+  window.addEventListener('sq:username-changed', onUsername);
   if (friendsApi.available) {
     friendsApi.snapshot().then((snap) => { S.friends = snap; if (alive()) paint(); }).catch(() => {});
   }

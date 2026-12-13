@@ -161,3 +161,34 @@ button.sq-stat-pill { cursor: pointer; font: inherit; font-size: .78rem; font-we
 .sq-badge-tile { background: var(--sq-bg-surface); border: 1.5px solid var(--sq-border-subtle); border-radius: var(--sq-radius-lg); padding: 14px 8px; text-align: center; cursor: pointer; font: inherit; color: inherit; }
 .sq-badge-tile .ico { width: 52px; height: 52px; border-radius: 16px; margin: 0 auto 8px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; background: linear-gradient(135deg, #FDE68A, #F59E0B); }
 .sq-badge-tile span { font-size: .74rem; font-weight: 600; line-height: 1.25; display: block; }
+
+/* ---- Stop the old global button padding (base.css) stretching v2 buttons.
+   This selector beats plain "button" but loses to any .sq- class padding. ---- */
+html button:where([class*="sq-"]) { padding: 8px 12px; letter-spacing: normal; }
+html button:where(.sq-set-back, .sq-fr-back, .sq-ach-back, .sq-onb-back, .sq-pf-gear, .sq-notif-close,
+  .sq-ae-close, .sq-ae-swatch, .sq-q-close, .sq-lb-chal, .sq-hm-bell, .sq-fd-link) { padding: 0; }
+html button:where(.sq-hm-quiz-cta, .sq-btn-glass, .sq-q-ghost) { padding: 12px 20px; }
+
+/* Appearance picker: all four labels must fit on small phones */
+.sq-seg .sq-seg-btn { min-width: 0; padding: 8px 2px; gap: 0; }
+
+/* Profile overview icons breathe like the oil lamp */
+.sq-pf-tile .ico { animation: sq-pf-breathe 2.4s ease-in-out infinite; }
+.sq-pf-tiles li:nth-child(2) .ico { animation-delay: .3s; }
+.sq-pf-tiles li:nth-child(3) .ico { animation-delay: .6s; }
+.sq-pf-tiles li:nth-child(4) .ico { animation-delay: .9s; }
+@keyframes sq-pf-breathe {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-3px) scale(1.08); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sq-pf-tile .ico { animation: none; }
+}
+
+/* Username: profile chip + edit field with live check */
+.sq-pf-user { padding: 4px 12px; border: 0; border-radius: 999px; background: var(--sq-primary-soft); color: var(--sq-primary); font-size: var(--sq-text-sm); font-weight: 800; }
+.sq-user-row { display: flex; gap: 8px; }
+.sq-user-row input { flex: 1; min-width: 0; }
+.sq-user-row .sq-user-save { flex: none; width: auto; padding: 10px 18px; }
+.sq-user-hint[data-state="good"] { color: #059669; font-weight: 700; }
+.sq-user-hint[data-state="bad"] { color: var(--sq-danger); font-weight: 700; }

@@ -614,7 +614,9 @@ export function renderDailyQuizRunner(container, { onFinish } = {}) {
       onContinue: () => {
         // Prefer leaderboard; fall back to home via onFinish.
         if (typeof window.sqRouteV2 === 'function') {
-          window.sqRouteV2('ranks');
+          teardown();
+          window.sqRouteV2('ranks', { xpGained: Number(payload.xp) || 0 });
+          return; // calling done() here would jump back to home
         }
         done({ ...payload, streak, streakBroken });
       }

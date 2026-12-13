@@ -160,6 +160,7 @@ export function routeV2Screen(screenName = 'home', params = {}) {
 
   if (clean === 'ranks') {
     renderLeaderboardScreen(host, {
+      xpGained: params?.xpGained || 0,
       navigate: (s, p) => routeV2Screen(s, p),
       onChallenge: ({ uid, name } = {}) => {
         if (!uid) return;

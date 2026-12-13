@@ -11,6 +11,8 @@ import { getCurrentUser } from './state/store.js';
 import { openAvatarEditor } from './avatar-editor-v2.js';
 import { getMyAvatar, myAvatarHTML, saveMyAvatar } from './avatar-store-v2.js';
 
+import { cleanUsername, usernameError, cachedUsername, fetchUsername, isUsernameFree, claimUsername } from './services/username.service.js';
+
 const BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>';
 const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
 
@@ -133,6 +135,14 @@ export function openSettingsV2(ctx, { view: startView = 'main' } = {}) {
           <input type="text" id="sq-set-name" value="${escapeHTML(p.name)}" maxlength="${NAME_MAX + 10}" autocomplete="name" />
           <small class="sq-set-hint" id="sq-set-name-hint" role="alert"></small>
         </label>
+        <div class="sq-field">
+          <label for="sq-set-user">Username</label>
+          <div class="sq-user-row">
+            <input type="text" id="sq-set-user" value="${escapeHTML(cachedUsername())}" placeholder="e.g. grace_reads" maxlength="21" autocomplete="off" autocapitalize="none" spellcheck="false" />
+            <button type="button" class="sq-btn-primary sq-user-save" id="sq-set-user-save" disabled>Save</button>
+          </div>
+          <small class="sq-set-hint sq-user-hint" id="sq-set-user-hint" aria-live="polite">Letters, numbers and _.</small>
+        </div>
         <label class="sq-field">
           <span>Email</span>
           <input type="email" id="sq-set-email" value="${escapeHTML(email())}" readonly aria-readonly="true" />
@@ -188,6 +198,46 @@ export function openSettingsV2(ctx, { view: startView = 'main' } = {}) {
     });
     $('#sq-set-edit-avatar').addEventListener('click', edit);
     $('#sq-set-edit-avatar-2').addEventListener('click', edit);
+
+    const userInput = $('#sq-set-user');
+    const userSave = $('#sq-set-user-save');
+    const userHint = $('#sq-set-user-hint');
+    let current = cachedUsername();
+    let timer;
+    const say = (text, state = '') => { userHint.textContent = text; userHint.dataset.state = state; };
+    fetchUsername().then((n) => { current = n; if (!userInput.value) userInput.value = n; }).catch(() => {});
+
+    // Checks while typing (waits for a short pause so we don't query every key).
+    userInput.addEventListener('input', () => {
+      clearTimeout(timer);
+      userSave.disabled = true;
+      const name = cleanUsername(userInput.value);
+      if (name === current) return say('This is your username.');
+      const error = usernameError(name);
+      if (error) return say(error, 'bad');
+      say('Checking…');
+      timer = setTimeout(async () => {
+        try {
+          const free = await isUsernameFree(name);
+          if (cleanUsername(userInput.value) !== name) return; // they kept typing
+          say(free ? `@${name} is available` : 'Username not available', free ? 'good' : 'bad');
+          userSave.disabled = !free;
+        } catch (_) { say('Couldn’t check right now. Try again.', 'bad'); }
+      }, 400);
+    });
+    userSave.addEventListener('click', async () => {
+      const name = cleanUsername(userInput.value);
+      userSave.disabled = true;
+      try {
+        await claimUsername(name);
+        current = name;
+        userInput.value = name;
+        say(`You’re now @${name}`, 'good');
+        toast('Username saved', { type: 'success', duration: 1600 });
+      } catch (err) {
+        say(/not available|permission/i.test(`${err?.message} ${err?.code}`) ? 'Username not available' : 'Couldn’t save. Try again.', 'bad');
+      }
+    });
 
     const nameInput = $('#sq-set-name');
     const hint = $('#sq-set-name-hint');
