@@ -1,5 +1,5 @@
-/* Frosted glass: soft colour behind, a light see-through pane in front. The page stays visible. */
-#sq-ci { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 22px; background: rgba(15, 23, 42, .14); animation: sq-ci-fade .35s both; transition: opacity .35s; }
+/* A clean full screen with soft colour, and a frosted glass card on top. */
+#sq-ci { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; padding: 22px; overflow: hidden; background: var(--sq-bg-surface, #f8fafc); transition: opacity .35s; }
 #sq-ci.is-leaving { opacity: 0; pointer-events: none; }
 #sq-ci::before, #sq-ci::after { content: ""; position: absolute; width: 230px; height: 230px; border-radius: 50%; filter: blur(30px); opacity: .55; animation: sq-ci-drift 7s ease-in-out infinite alternate; }
 #sq-ci::before { background: #60A5FA; top: 16%; left: -40px; }
@@ -23,8 +23,7 @@
 .sq-ci-opt:has(input:focus-visible) { outline: 3px solid var(--sq-primary); outline-offset: 2px; }
 .sq-ci-go { width: 100%; min-height: 52px; border: 0; border-radius: 18px; padding: 0; background: linear-gradient(135deg, #3B82F6, #1D4ED8); color: #fff; font: inherit; font-weight: 800; box-shadow: 0 10px 22px rgba(37, 99, 235, .35); transition: opacity .2s; }
 .sq-ci-go:disabled { opacity: .4; box-shadow: none; }
-.sq-ci-wink { margin: 0; font-size: .74rem; font-weight: 600; font-style: italic; color: var(--sq-text-muted); }
-@keyframes sq-ci-fade { from { opacity: 0; } }
+.sq-ci-wink { margin: 0; font-size: .85rem; font-weight: 700; color: var(--sq-text-muted); }
 @keyframes sq-ci-up { from { opacity: 0; transform: translateY(30px) scale(.92); } }
 @keyframes sq-ci-breathe { 50% { transform: translateY(-4px) scale(1.06); } }
 @keyframes sq-ci-drift { to { transform: translate(40px, -30px) scale(1.15); } }

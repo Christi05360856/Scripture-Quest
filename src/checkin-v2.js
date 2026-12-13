@@ -23,7 +23,7 @@ export function maybeShowCheckin(host) {
       <h2 id="sq-ci-title">Be honest, have you read your Bible today?</h2>
       <div class="sq-ci-options">${option('yes', 'Yes', 'I have')}${option('no', 'No', 'Not yet')}</div>
       <button type="button" class="sq-ci-go" disabled>Continue</button>
-      <p class="sq-ci-wink">God is your witness. We won’t know whether you’re being honest.</p>
+      <p class="sq-ci-wink">Answer honestly 🌚🌝</p>
     </div>`;
   document.body.appendChild(wrap);
 
