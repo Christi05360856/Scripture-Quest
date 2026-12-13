@@ -4,12 +4,12 @@
  * Views: books → chapters → reader → chapter complete (with key lessons).
  * KJV text and lessons load one book at a time; progress is stored on this device.
  */
+import { maybeShowCheckin } from './checkin-v2.js';
 import { GROUPS, getBook, booksIn, searchBooks, nextChapter, prevChapter } from './bible/books.js';
 import { loadChapter, loadLessonsFor, isBookAvailable } from './bible-source-v2.js';
 import {
   chaptersRead, isRead, readCount, markRead, setLast, getLast,
-  getFontSize, setFontSize, FONT_SIZES, readingSummary,
-  getLearnCheckinToday, saveLearnCheckin
+  getFontSize, setFontSize, FONT_SIZES, readingSummary
 } from './reading-store-v2.js';
 import { renderMascot } from './mascot.js';
 import { escapeHTML, openSheet, closeSheet, toast } from './shell.js';
@@ -120,88 +120,7 @@ export function renderLearnScreen(container, { navigate, params = {}, setImmersi
     });
 
     // First Learn visit of the day: soft honesty check-in (does not block if storage fails).
-    maybeShowDailyCheckin();
-  }
-
-  /**
-   * Glass check-in: "Have you read your Bible today?"
-   * Once per local calendar day. Yes/No required before Continue.
-   */
-  function maybeShowDailyCheckin() {
-    if (getLearnCheckinToday()) return;
-    const root = container.querySelector('[data-sq-learn]');
-    if (!root || root.querySelector('[data-sq-learn-checkin]')) return;
-
-    const overlay = document.createElement('div');
-    overlay.className = 'sq-ln-checkin';
-    overlay.setAttribute('data-sq-learn-checkin', '1');
-    overlay.setAttribute('role', 'dialog');
-    overlay.setAttribute('aria-modal', 'true');
-    overlay.setAttribute('aria-labelledby', 'sq-ln-ci-title');
-    overlay.innerHTML = `
-      <div class="sq-ln-checkin-backdrop" aria-hidden="true"></div>
-      <div class="sq-ln-checkin-card">
-        <div class="sq-ln-checkin-art" aria-hidden="true">${renderMascot({ size: 72, mood: 'happy' })}</div>
-        <h2 id="sq-ln-ci-title">Be honest — have you read your Bible today?</h2>
-        <p class="sq-ln-checkin-aside">This stays with you</p>
-        <div class="sq-ln-checkin-opts" role="radiogroup" aria-label="Have you read today?">
-          <button type="button" class="sq-ln-checkin-opt" data-ans="yes" aria-pressed="false">
-            <span class="sq-ln-checkin-tick" aria-hidden="true"></span>
-            <span>Yes</span>
-          </button>
-          <button type="button" class="sq-ln-checkin-opt" data-ans="no" aria-pressed="false">
-            <span class="sq-ln-checkin-tick" aria-hidden="true"></span>
-            <span>No</span>
-          </button>
-        </div>
-        <p class="sq-ln-checkin-msg" id="sq-ln-ci-msg" hidden></p>
-        <button type="button" class="sq-btn-primary sq-ln-checkin-go" id="sq-ln-ci-go" disabled>Continue</button>
-      </div>`;
-
-    root.appendChild(overlay);
-
-    let choice = null;
-    const goBtn = overlay.querySelector('#sq-ln-ci-go');
-    const msg = overlay.querySelector('#sq-ln-ci-msg');
-
-    const setChoice = (ans) => {
-      choice = ans;
-      overlay.querySelectorAll('.sq-ln-checkin-opt').forEach((b) => {
-        const on = b.dataset.ans === ans;
-        b.classList.toggle('is-on', on);
-        b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      });
-      goBtn.disabled = false;
-      if (msg) { msg.hidden = true; msg.textContent = ''; }
-    };
-
-    overlay.querySelectorAll('.sq-ln-checkin-opt').forEach((b) => {
-      b.addEventListener('click', () => setChoice(b.dataset.ans));
-    });
-
-    const dismiss = () => {
-      overlay.classList.add('is-leaving');
-      const remove = () => overlay.remove();
-      overlay.addEventListener('animationend', remove, { once: true });
-      setTimeout(remove, 320);
-    };
-
-    goBtn.addEventListener('click', () => {
-      if (!choice) return;
-      saveLearnCheckin(choice);
-      if (choice === 'yes') {
-        dismiss();
-        return;
-      }
-      // Gentle encouragement — never judgmental — then release the page.
-      if (msg) {
-        msg.hidden = false;
-        msg.textContent = 'Remember your commitment. Don’t give up on it.';
-      }
-      goBtn.disabled = true;
-      goBtn.textContent = 'Keep going';
-      setTimeout(dismiss, 1600);
-    });
+    maybeShowCheckin(container);
   }
 
   /* ============================================================ BOOK (chapter grid) */
