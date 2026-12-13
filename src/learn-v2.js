@@ -143,7 +143,7 @@ export function renderLearnScreen(container, { navigate, params = {}, setImmersi
       <div class="sq-ln-checkin-card">
         <div class="sq-ln-checkin-art" aria-hidden="true">${renderMascot({ size: 72, mood: 'happy' })}</div>
         <h2 id="sq-ln-ci-title">Be honest — have you read your Bible today?</h2>
-        <p class="sq-ln-checkin-aside">This stays between you and the page. We never verify.</p>
+        <p class="sq-ln-checkin-aside">This stays with you</p>
         <div class="sq-ln-checkin-opts" role="radiogroup" aria-label="Have you read today?">
           <button type="button" class="sq-ln-checkin-opt" data-ans="yes" aria-pressed="false">
             <span class="sq-ln-checkin-tick" aria-hidden="true"></span>

@@ -363,37 +363,70 @@ export function buildStreakCalendarCells(streak = 0, opts = {}) {
   };
 }
 
+/** Su–Sa week strip ending on today. `lit` days glow as fire; others stay icy/empty. */
+export function buildWeekStrip(streak = 0, { unlockToday = false } = {}) {
+  const labels = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+  const now = new Date();
+  const todayDow = now.getDay();
+  // Days of the current week (Sunday start), each with whether it falls inside the streak.
+  const cells = [];
+  for (let i = 0; i < 7; i += 1) {
+    const d = new Date(now);
+    d.setDate(now.getDate() - (todayDow - i));
+    const daysAgo = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
+    const isToday = i === todayDow;
+    const inStreak = streak > 0 && daysAgo >= 0 && daysAgo < streak;
+    // When unlocking, keep today unlit until the morph finishes.
+    const lit = inStreak && !(unlockToday && isToday);
+    let cls = 'sq-week-day';
+    if (lit) cls += ' is-lit';
+    else if (daysAgo >= 0) cls += ' is-ice';
+    if (isToday) cls += ' is-today';
+    if (isToday && unlockToday) cls += ' is-pending';
+    cells.push(`<li class="${cls}" data-i="${i}"><span class="sq-week-label">${labels[i]}</span><span class="sq-week-dot" aria-hidden="true">${lit ? '✓' : ''}</span></li>`);
+  }
+  return `<ol class="sq-week-strip" aria-label="This week’s streak">${cells.join('')}</ol>`;
+}
+
 export function openStreakSheet(streak = 7, friends = []) {
   const { monthLabel, cellsHtml } = buildStreakCalendarCells(streak);
   const best = Math.max(streak, Number(getUserStats?.()?.longestStreak || 0));
+  const weekStrip = buildWeekStrip(streak);
+
+  // Compact mobile-first layout: small hero + week strip, then scrollable month.
   const personal = `
-    <div class="sq-streak-hero" style="text-align:center;color:#fff;">
-      <div class="sq-streak-flame">🔥</div>
-      <div class="sq-streak-number">${streak}</div>
-      <div class="sq-streak-label">day streak</div>
-    </div>
-    <div class="sq-streak-stats">
-      <div><strong>${streak}</strong><span>Current</span></div>
-      <div><strong>${best}</strong><span>Best</span></div>
-    </div>
-    <div class="sq-card sq-streak-cal-card">
-      <div class="sq-cal-head">${monthLabel}</div>
-      <div class="sq-cal-grid" aria-label="Streak calendar">
-        ${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d) => `<span class="sq-cal-dow">${d}</span>`).join('')}
-        ${cellsHtml}
+    <div class="sq-streak-sheet">
+      <div class="sq-streak-hero sq-streak-hero--compact">
+        <div class="sq-streak-flame" aria-hidden="true">🔥</div>
+        <div class="sq-streak-hero-text">
+          <div class="sq-streak-number">${streak}</div>
+          <div class="sq-streak-label">day streak</div>
+        </div>
+        <div class="sq-streak-stats sq-streak-stats--inline">
+          <div><strong>${streak}</strong><span>Now</span></div>
+          <div><strong>${best}</strong><span>Best</span></div>
+        </div>
       </div>
-      <p class="sq-cal-legend"><span class="sq-cal-leg is-ice">Ice = waiting</span><span class="sq-cal-leg is-fire">Fire = claimed</span></p>
+      ${weekStrip}
+      <div class="sq-card sq-streak-cal-card">
+        <div class="sq-cal-head">${monthLabel}</div>
+        <div class="sq-cal-grid sq-cal-grid--compact" aria-label="Streak calendar">
+          ${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d) => `<span class="sq-cal-dow">${d}</span>`).join('')}
+          ${cellsHtml}
+        </div>
+        <p class="sq-cal-legend"><span class="sq-cal-leg is-ice">Ice</span><span class="sq-cal-leg is-fire">Fire</span></p>
+      </div>
+      <button type="button" id="sq-streak-go" class="sq-btn-primary sq-streak-go">Take today’s quiz</button>
     </div>
-    <button type="button" id="sq-streak-go" class="sq-btn-primary" style="width:100%;margin-top:16px;">Take today’s quiz</button>
   `;
   const friendsHTML = `
     <div class="sq-card sq-row-list">
-      ${friends.map((f) => `
+      ${(friends || []).map((f) => `
         <div class="sq-person-row">
           <div class="sq-person-avatar">${escapeHTML(f.name.charAt(0))}</div>
           <div style="flex:1;font-weight:600;">${escapeHTML(f.name)}</div>
           <span class="sq-stat-pill streak">🔥 ${f.streak}</span>
-        </div>`).join('')}
+        </div>`).join('') || '<p class="sq-muted" style="padding:12px;text-align:center;">No friends yet.</p>'}
     </div>
   `;
 
@@ -405,6 +438,7 @@ export function openStreakSheet(streak = 7, friends = []) {
     <div id="sq-streak-body">${personal}</div>
   `, {
     onMount: (sheet) => {
+      sheet.classList.add('sq-sheet--streak');
       const body = sheet.querySelector('#sq-streak-body');
       const bindGo = () => sheet.querySelector('#sq-streak-go')?.addEventListener('click', () => {
         closeSheet();
@@ -423,9 +457,8 @@ export function openStreakSheet(streak = 7, friends = []) {
 }
 
 /**
- * Post-quiz streak unlock screen: ice calendar → crack/shatter today's cell → flame.
- * Only animates when `earned` is true (real or demo streak eligibility from submit result).
- * Continue goes to leaderboard (or caller-provided onContinue).
+ * Post-quiz streak celebration: flame morph + count-up + week strip.
+ * Only celebrates when `earned` is true (submit result). Continue → leaderboard.
  */
 export function renderStreakUnlockScreen(container, {
   streak = 0,
@@ -436,26 +469,27 @@ export function renderStreakUnlockScreen(container, {
   if (!container) return;
 
   const showUnlock = Boolean(earned) && !streakBroken && streak > 0;
-  const { monthLabel, cellsHtml } = buildStreakCalendarCells(showUnlock ? streak : Math.max(0, streak - 1), {
-    unlockToday: showUnlock
-  });
+  const displayStreak = showUnlock ? streak : Math.max(0, streak);
+  const weekStrip = buildWeekStrip(displayStreak, { unlockToday: showUnlock });
+  const perfectWeek = showUnlock && streak >= 7;
 
   container.innerHTML = `
-    <div class="sq-streak-unlock" data-sq-streak-unlock>
-      <header class="sq-su-head">
-        <p class="sq-su-kicker">${showUnlock ? 'Streak unlocked' : 'Streak'}</p>
-        <h1>${showUnlock ? `${streak}-day streak` : (streakBroken ? 'Fresh start' : `${streak || 0}-day streak`)}</h1>
-        <p class="sq-su-sub">${showUnlock
-          ? 'Watch the ice break — today’s flame is yours.'
-          : (streakBroken ? 'Complete a quiz tomorrow to start again.' : 'Keep showing up.')}</p>
-      </header>
-
-      <div class="sq-su-cal sq-card">
-        <div class="sq-cal-head">${monthLabel}</div>
-        <div class="sq-cal-grid" id="sq-su-grid" aria-label="Streak calendar">
-          ${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d) => `<span class="sq-cal-dow">${d}</span>`).join('')}
-          ${cellsHtml}
+    <div class="sq-streak-unlock ${showUnlock ? 'is-celebrating' : ''}" data-sq-streak-unlock>
+      <div class="sq-su-hero">
+        <div class="sq-flame-morph ${showUnlock ? 'is-animating' : 'is-static'}" aria-hidden="true">
+          <span class="sq-flame-morph-shape"></span>
+          <span class="sq-flame-morph-glow"></span>
         </div>
+        <div class="sq-su-count" id="sq-su-count">${showUnlock ? 0 : displayStreak}</div>
+        <p class="sq-su-label">day streak</p>
+        <p class="sq-su-sub">${showUnlock
+          ? (perfectWeek ? 'You kept the whole week warm.' : 'Today’s flame is yours.')
+          : (streakBroken ? 'A fresh start is waiting tomorrow.' : 'Keep showing up.')}</p>
+      </div>
+
+      <div class="sq-su-week-wrap">
+        ${weekStrip}
+        ${perfectWeek ? '<p class="sq-su-perfect">Perfect week</p>' : ''}
       </div>
 
       <div class="sq-su-actions">
@@ -466,6 +500,7 @@ export function renderStreakUnlockScreen(container, {
     </div>`;
 
   const continueBtn = container.querySelector('#sq-su-continue');
+  const countEl = container.querySelector('#sq-su-count');
   const go = () => {
     if (typeof onContinue === 'function') onContinue();
     else if (typeof window.sqRouteV2 === 'function') window.sqRouteV2('ranks');
@@ -474,34 +509,44 @@ export function renderStreakUnlockScreen(container, {
 
   if (!showUnlock) return;
 
-  // Play ice → crack → fire on today's cell, then enable Continue.
-  const pending = container.querySelector('.sq-cal-day.is-pending-unlock');
-  if (!pending) {
-    continueBtn.disabled = false;
-    return;
-  }
-
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  if (reduce) {
-    pending.classList.remove('is-ice', 'is-pending-unlock');
-    pending.classList.add('is-on', 'is-fire');
+  const finish = () => {
+    // Light today’s week pill.
+    const pending = container.querySelector('.sq-week-day.is-pending');
+    if (pending) {
+      pending.classList.remove('is-pending', 'is-ice');
+      pending.classList.add('is-lit');
+      const dot = pending.querySelector('.sq-week-dot');
+      if (dot) dot.textContent = '✓';
+    }
+    if (countEl) countEl.textContent = String(displayStreak);
     continueBtn.disabled = false;
+    continueBtn.classList.add('is-ready');
+  };
+
+  if (reduce) {
+    container.querySelector('.sq-flame-morph')?.classList.add('is-done');
+    finish();
     return;
   }
 
-  requestAnimationFrame(() => {
-    pending.classList.add('is-cracking');
-    setTimeout(() => {
-      pending.classList.remove('is-cracking', 'is-ice', 'is-pending-unlock');
-      pending.classList.add('is-shattering');
-      setTimeout(() => {
-        pending.classList.remove('is-shattering');
-        pending.classList.add('is-on', 'is-fire', 'is-ignite');
-        continueBtn.disabled = false;
-        continueBtn.classList.add('is-ready');
-      }, 520);
-    }, 700);
-  });
+  // Count-up while the flame morphs (~1.8s).
+  const target = displayStreak;
+  const start = Math.max(0, target - Math.min(12, target));
+  const t0 = performance.now();
+  const dur = 1600;
+  const tick = (now) => {
+    const p = Math.min(1, (now - t0) / dur);
+    const eased = 1 - (1 - p) ** 3;
+    if (countEl) countEl.textContent = String(Math.round(start + (target - start) * eased));
+    if (p < 1) requestAnimationFrame(tick);
+    else finish();
+  };
+  requestAnimationFrame(tick);
+
+  // Morph class stages driven by CSS animation length; mark done after.
+  const morph = container.querySelector('.sq-flame-morph');
+  setTimeout(() => morph?.classList.add('is-done'), 1700);
 }
 
 /* ---------- legacy cleanup ---------- */
