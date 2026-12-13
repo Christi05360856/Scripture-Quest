@@ -83,3 +83,33 @@ export function readingSummary(fallbackBookId = 'mark') {
     : Math.min(book.chapters, done + 1);
   return { bookId: book.id, book: book.name, total: book.chapters, done, day: resumeChapter, pct: Math.round((done / book.chapters) * 100) };
 }
+
+/* ---------- daily honesty check-in (Learn) ----------
+ * Local-only for now. Shape is account-ready: { day, answer, at }.
+ * day is YYYY-M-D in the device local calendar.
+ */
+const CHECKIN_KEY = 'sq_v2_learn_checkin';
+
+function localDayKey(d = new Date()) {
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
+/** Returns today's check-in record or null if the user has not answered yet today. */
+export function getLearnCheckinToday() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CHECKIN_KEY) || 'null');
+    if (raw && typeof raw === 'object' && raw.day === localDayKey()) {
+      return { day: raw.day, answer: raw.answer === 'yes' ? 'yes' : 'no', at: Number(raw.at) || 0 };
+    }
+  } catch (_) { /* corrupt: treat as unanswered */ }
+  return null;
+}
+
+/** Persist today's answer. answer must be 'yes' | 'no'. */
+export function saveLearnCheckin(answer) {
+  const value = answer === 'yes' ? 'yes' : 'no';
+  const record = { day: localDayKey(), answer: value, at: Date.now() };
+  try { localStorage.setItem(CHECKIN_KEY, JSON.stringify(record)); } catch (_) { /* storage unavailable */ }
+  try { window.dispatchEvent(new CustomEvent('sq:learn-checkin', { detail: record })); } catch (_) { /* optional */ }
+  return record;
+}
