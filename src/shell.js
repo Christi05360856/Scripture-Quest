@@ -5,6 +5,7 @@ import '../styles/shell-home-v2.css';
 import '../styles/onboarding-v2.css';
 import '../styles/learn-v2.css';
 import '../styles/quiz-v2.css';
+import '../styles/revision-v2.css';
 import '../styles/home-v2.css';
 import '../styles/leaderboard-v2.css';
 import '../styles/chrome-v2.css';

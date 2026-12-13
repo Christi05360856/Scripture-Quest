@@ -11,9 +11,9 @@ const SIZES = ['sm', 'md', 'lg', 'xl'];
 function load() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (raw && typeof raw === 'object') return { read: raw.read || {}, last: raw.last || null, size: SIZES.includes(raw.size) ? raw.size : 'md' };
+    if (raw && typeof raw === 'object') return { read: raw.read || {}, at: raw.at || {}, last: raw.last || null, size: SIZES.includes(raw.size) ? raw.size : 'md' };
   } catch (_) { /* corrupt value: start fresh */ }
-  return { read: {}, last: null, size: 'md' };
+  return { read: {}, at: {}, last: null, size: 'md' };
 }
 
 function save(state) {
@@ -37,6 +37,9 @@ export function markRead(bookId, chapter) {
   const set = new Set(s.read[bookId] || []);
   set.add(chapter);
   s.read[bookId] = [...set].sort((a, b) => a - b);
+  // First time this chapter was finished; Revision schedules its 1 / 7 / 30-day reviews from it.
+  const key = `${bookId}:${chapter}`;
+  if (!s.at[key]) s.at[key] = Date.now();
   s.last = { book: bookId, chapter, at: Date.now() };
   save(s);
   return true;
@@ -45,8 +48,12 @@ export function markRead(bookId, chapter) {
 export function unmarkRead(bookId, chapter) {
   const s = load();
   s.read[bookId] = (s.read[bookId] || []).filter((c) => c !== chapter);
+  delete s.at[`${bookId}:${chapter}`];
   save(s);
 }
+
+/** When this chapter was first finished (ms), or 0 when unknown (read before dates were recorded). */
+export const readAtFor = (bookId, chapter) => Number(load().at[`${bookId}:${chapter}`]) || 0;
 
 export function setLast(bookId, chapter) {
   const s = load();
