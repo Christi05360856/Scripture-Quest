@@ -97,3 +97,15 @@
 .sq-lib-grid .sq-cover { padding: 8px 7px 7px 11px; }
 .sq-lib-grid .sq-cover b { font-size: .72rem; }
 .sq-lib .sq-lib-grid .sq-cover small { font-size: .5rem; }
+/* My Library */
+.sq-lib-tabs { grid-template-columns: repeat(3, 1fr); }
+.sq-lib .sq-lib-tabs button { padding: 10px 2px; font-size: .85rem; }
+.sq-lib .sq-lib-chip.big { padding: 9px 16px; font-size: .85rem; }
+.sq-lib .sq-lib-interests { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 0; border-radius: 20px; text-align: left; background: var(--sq-primary-soft); }
+.sq-lib-interests > span:first-child { font-size: 1.6rem; }
+.sq-lib-interests > span:nth-child(2) { display: grid; flex: 1; min-width: 0; }
+.sq-lib-interests small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--sq-text-muted); font-weight: 700; }
+.sq-lib-prefs { display: grid; gap: 14px; }
+.sq-lib-prefs h2, .sq-lib-prefs p { margin: 0; }
+.sq-lib-prefs p { color: var(--sq-text-muted); }
+.sq-lib-prefs .sq-btn-primary { min-height: 50px; margin-top: 8px; }
