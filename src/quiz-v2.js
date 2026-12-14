@@ -148,7 +148,7 @@ export function renderDailyQuizRunner(container, { onFinish } = {}) {
         <div class="sq-lobby sq-reveal">
           <div class="sq-lobby-mascot">${renderMascot({ size: 120, mood: 'sleepy' })}</div>
           <h1 class="sq-lobby-title">You’re all done for today</h1>
-          <p class="sq-lobby-sub">Both quizzes are complete. Rest well — your next one unlocks at midnight.</p>
+          <p class="sq-lobby-sub">Today’s quiz is complete. Rest well — your next one unlocks at midnight.</p>
           <div class="sq-countdown" role="timer" aria-label="Time until next quiz">
             <span class="sq-countdown-label">Next quiz in</span>
             <span class="sq-countdown-time" id="sq-lobby-countdown">--:--:--</span>
@@ -195,7 +195,7 @@ export function renderDailyQuizRunner(container, { onFinish } = {}) {
 
         <div class="sq-attempts sq-reveal" style="--i:3">
           <div class="sq-dots" aria-hidden="true">${attemptsDots(left)}</div>
-          <span>${left} of ${MAX_QUIZZES_PER_DAY} attempts left today</span>
+          <span>${left > 0 ? '1 quiz available today' : 'No quiz left today'}</span>
         </div>
 
         <div class="sq-lobby-actions sq-reveal" style="--i:3">
@@ -360,12 +360,13 @@ export function renderDailyQuizRunner(container, { onFinish } = {}) {
     } else {
       const has = S.selected !== null;
       const label = INSTANT_FEEDBACK_AVAILABLE ? 'Check answer' : (last ? 'Finish quiz' : 'Next');
+      const canBack = session.index > 0;
       foot.innerHTML = `
         <button type="button" class="sq-btn-primary" id="sq-q-next" ${has ? '' : 'disabled'}>${has ? label : 'Choose an answer'}</button>
-        ${last ? '' : '<button type="button" class="sq-q-ghost" id="sq-q-skip">Skip</button>'}`;
+        ${canBack ? '<button type="button" class="sq-q-ghost" id="sq-q-back">Back</button>' : ''}`;
     }
     foot.querySelector('#sq-q-next')?.addEventListener('click', onNext);
-    foot.querySelector('#sq-q-skip')?.addEventListener('click', onSkip);
+    foot.querySelector('#sq-q-back')?.addEventListener('click', onBack);
   }
 
   function select(i) {
@@ -404,10 +405,15 @@ export function renderDailyQuizRunner(container, { onFinish } = {}) {
     last ? finish() : advance();
   }
 
-  function onSkip() {
+  function onBack() {
     if (S.stage !== 'play' || S.revealed) return;
-    delete S.session.answers[S.session.index];
-    advance();
+    const { session } = S;
+    if (session.index <= 0) return;
+    session.index -= 1;
+    S.selected = session.answers[session.index] ?? null;
+    S.revealed = null;
+    persistProgress(session);
+    paintQuestion('in');
   }
 
   function advance() {

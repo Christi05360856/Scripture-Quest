@@ -19,7 +19,7 @@ import { QUIZ_STATE_KEY,
          TOTAL_QUESTIONS,
          QUIZ_DURATION_SECS }  from '../utils/constants.js';
 
-const MAX_DAILY = 2;
+const MAX_DAILY = 1;
 
 export async function isCloudFunctionsAvailable() {
   try {

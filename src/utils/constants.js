@@ -42,8 +42,9 @@ export const COLLECTIONS = {
   WEEKLY_WINNERS:     'weeklyWinners',
   QUESTIONS:          'questions',
   MATCHES:            'matches',
-  PRESENCE:           'presence',
-  INCOMING_CHALLENGES:'incomingChallenges',
+  // ── New collections ──
+  PRESENCE:           'presence',           // online/offline heartbeat
+  INCOMING_CHALLENGES:'incomingChallenges', // direct challenge inbox per user
 };
 
 export const FUNCTIONS = {
@@ -51,33 +52,45 @@ export const FUNCTIONS = {
   SUBMIT_SESSION:             'submitQuizSession',
   CLAIM_REWARD:               'processRewardClaim',
   ARCHIVE_WEEK:               'archiveWeeklyLeaderboard',
+  // ── New functions ──
   COMPLETE_BATTLE:            'completeBattle',
   SEND_CHALLENGE_NOTIFICATION:'sendChallengeNotification'
 };
 
-export const PRESENCE_ONLINE_THRESHOLD_MS = 90_000;
-export const PRESENCE_HEARTBEAT_INTERVAL  = 60_000;
-export const DIRECT_CHALLENGE_TTL_MS = 5 * 60 * 1000;
+// Presence: how long since lastSeen before we consider user offline
+export const PRESENCE_ONLINE_THRESHOLD_MS = 90_000;  // 90 seconds
+export const PRESENCE_HEARTBEAT_INTERVAL  = 60_000;  // write every 60 seconds
+
+// Direct challenge: auto-expires after this many milliseconds if not accepted
+export const DIRECT_CHALLENGE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 export const CORRECT_EMOJIS = ['😊','😄','🎉','✨','🌟','👏','🙌','💯'];
 export const WRONG_EMOJIS   = ['😢','😞','😔','💔','😟','😕','🤦','😿'];
 export const LETTERS        = ['A','B','C','D'];
 export const SCORE_PASS_THRESHOLD = 50;
 
-export const PATH_PASS_THRESHOLD = 70;
+export const PATH_PASS_THRESHOLD = 70;   // % required to pass a round
+ 
 export const XP_PER_CORRECT_PATH = 10;
 export const XP_ROUND_COMPLETE   = 50;
 export const XP_LESSON_COMPLETE  = 100;
 export const XP_UNIT_COMPLETE    = 200;
 export const XP_SECTION_COMPLETE = 1000;
-export const XP_PERFECT_ROUND    = 150;
+export const XP_PERFECT_ROUND    = 150;  // awarded INSTEAD OF XP_ROUND_COMPLETE on 100%
+ 
 export const QUESTIONS_PER_ROUND = 7;
+ 
+// Difficulty distribution per round (Blueprint Phase 0)
 export const DIFFICULTY_DISTRIBUTION = {
   HARD: 2,
   VERY_HARD: 3,
   EXPERT: 2
 };
+ 
+// localStorage key for resuming an in-progress round (mirrors QUIZ_STATE_KEY pattern)
 export const PATH_ROUND_STATE_KEY = 'sq_path_round_state_v1';
+ 
+// Screen name constants for the new path screens (used by app.js showScreen())
 export const PATH_SCREENS = {
   PATH:            'path',
   STUDY:           'study',
@@ -88,4 +101,6 @@ export const PATH_SCREENS = {
   SECTION_COMPLETE:'section-complete'
 };
 export const ONBOARDING_SEEN_KEY = 'sq_onboarding_seen_v1';
+
 export const NOTIFICATION_GATE_SEEN_KEY = 'sq_notif_gate_seen_v1';
+    

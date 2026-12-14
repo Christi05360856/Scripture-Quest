@@ -88,8 +88,8 @@ export function renderHomeDashboard(container, { navigate, offline = (typeof nav
     let sub = loaded ? '' : 'Checking today’s attempts…';
     let cta = 'Start quiz';
     if (resume) { sub = `Question ${resume.index + 1} of ${resume.questions.length} — pick up where you left off`; cta = 'Resume quiz'; }
-    else if (blocked) { sub = `Both quizzes done. Next one in ${untilMidnight()}.`; cta = 'See details'; title = 'All done for today'; }
-    else if (left !== null) { sub = `${left} of ${MAX_QUIZZES_PER_DAY} attempts left today · 15 questions`; }
+    else if (blocked) { sub = `Today’s quiz is done. Next one in ${untilMidnight()}.`; cta = 'See details'; title = 'All done for today'; }
+    else if (left !== null) { sub = left > 0 ? '1 quiz left today · 15 questions' : 'Today’s quiz is done · 15 questions'; }
 
     const dots = left === null ? '' : `<span class="sq-hm-dots" aria-hidden="true">${
       Array.from({ length: MAX_QUIZZES_PER_DAY }, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('')}</span>`;
