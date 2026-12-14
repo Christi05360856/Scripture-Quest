@@ -32,3 +32,34 @@ export const SHELVES = [
   { title: 'Nigerian Authors', note: 'Sample entries', books: BOOKS.filter((b) => b.origin === 'ng') },
   { title: 'International Authors', books: BOOKS.filter((b) => b.origin === 'intl') }
 ];
+/* ---------------------------------------------------------------- Discover + details */
+export const CATEGORIES = [
+  { name: 'Faith & Spiritual Growth', icon: '🌱', topics: ['Faith', 'Salvation', 'Commitment', 'Holiness', 'Spiritual Growth', 'Purpose', 'Christian living', 'Discipleship'] },
+  { name: 'Prayer & Holy Spirit', icon: '🙏', topics: ['Prayer', 'Fasting', 'Holy Spirit', 'Worship', 'Spiritual gifts', 'Intimacy with God'] },
+  { name: 'Relationships & Family', icon: '💞', topics: ['Relationships', 'Marriage', 'Love', 'Heartbreak', 'Friendship', 'Courtship', 'Family', 'Parenting'] },
+  { name: 'Personal Development', icon: '🧭', topics: ['Self-growth', 'Character', 'Leadership', 'Discipline', 'Productivity', 'Entrepreneurship'] },
+  { name: 'Christian Finance', icon: '🪙', topics: ['Finance', 'Stewardship'] },
+  { name: 'Christian Literature', icon: '🖋️', topics: ['Christian Literature', 'Poetry', 'Short stories', 'Biography', 'Autobiography', 'Testimonies'] },
+  { name: 'Theology & Bible Study', icon: '📜', topics: ['Theology', 'Apologetics', 'Bible interpretation', 'Church history', 'Philosophy'] }
+];
+
+export const COLLECTIONS = [
+  { name: 'Start your prayer life', ids: ['prayer', 'presence'] },
+  { name: 'Classics to read once', ids: ['pilgrim', 'confessions', 'humility', 'orthodoxy'] },
+  { name: 'Nigerian voices (sample)', ids: ['harmattan', 'courtship', 'hands', 'songs'] }
+];
+
+const PUBLISHED = { pilgrim: '1678', presence: '1692', humility: '1895', prayer: '1885', grace: '1886', confessions: 'c. 400', steps: '1896', orthodoxy: '1908' };
+const BIOS = {
+  'John Bunyan': 'English preacher and writer who spent years in prison for preaching.',
+  'Brother Lawrence': 'A 17th-century French lay brother who served in a monastery kitchen.',
+  'Andrew Murray': 'South African pastor and writer on prayer and holiness.',
+  'Charles Spurgeon': 'Nineteenth-century English Baptist preacher.',
+  Augustine: 'Bishop of Hippo in North Africa and an influential early theologian.',
+  'Charles Sheldon': 'American minister and novelist.',
+  'G. K. Chesterton': 'English writer, journalist and Christian apologist.'
+};
+export const details = (b) => ({
+  published: PUBLISHED[b.id] || 'Not available',
+  bio: BIOS[b.author] || 'Placeholder author. A real biography will appear here.'
+});
