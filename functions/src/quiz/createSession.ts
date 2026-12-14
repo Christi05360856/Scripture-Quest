@@ -13,7 +13,7 @@ const db = admin.firestore();
 interface QuestionDoc { id: string; question?: string; options?: string[]; category?: string; difficulty?: string; verseReference?: string; isActive?: boolean; }
 
 const TOTAL_QUESTIONS   = 15;
-const MAX_DAILY_QUIZZES = 2;
+const MAX_DAILY_QUIZZES = 1;
 const SESSION_TTL_SECS  = 390; // 6.5 min
 
 export const createQuizSession = functions.https.onCall(async (_data, context) => {
@@ -43,7 +43,7 @@ export const createQuizSession = functions.https.onCall(async (_data, context) =
     if (attemptsSnap.size >= MAX_DAILY_QUIZZES) {
       const msLeft = end.toMillis() - Date.now();
       throw new functions.https.HttpsError('resource-exhausted', 'Daily limit reached.',
-        { userMessage: "You've completed both quizzes for today. Come back tomorrow!",
+        { userMessage: "You've completed today's quiz. Come back tomorrow!",
           msUntilReset: msLeft, nextQuizTime: new Date(end.toMillis()).toISOString() });
     }
 
@@ -129,4 +129,4 @@ function shuffle<T>(arr: T[]): T[] {
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
-                                                           }
+}
