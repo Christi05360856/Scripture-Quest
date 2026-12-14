@@ -121,15 +121,34 @@ function mine() {
           <button type="button" class="sq-btn-primary" data-tab="discover">Find a book</button></div>`}`;
 }
 
+/** Loading skeleton and error page. Add ?library=error to the address to preview the error. */
+function waiting(status) {
+  return `<div class="sq-lib" data-sq-lib><header><h1>Library</h1></header>${status === 'error'
+    ? `<div class="sq-lib-empty"><span>📡</span><strong>Couldn’t load the Library</strong><p>Check your connection and try again.</p>
+        <button type="button" class="sq-btn-primary" data-retry>Try again</button></div>`
+    : `<div class="sq-lib-skel" aria-busy="true" aria-label="Loading books"><i class="wide"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>`}</div>`;
+}
+
 /* ---------------------------------------------------------------- screen */
+let loaded = false;
 export function renderLibraryScreen(container) {
   if (!container) return;
   let open = null; // book id when a details page is showing
   let listScroll = 0;
+  let status = 'loading';
+  let last = ''; // which page was painted, so animations only play when it changes
 
   function paint() {
-    if (open) { container.innerHTML = bookPage(byId(open)); return; }
-    container.innerHTML = `<div class="sq-lib" data-sq-lib>
+    const key = status + (open || view.tab);
+    const enter = key === last ? '' : 'enter';
+    last = key;
+    if (status !== 'ready') { container.innerHTML = waiting(status); return; }
+    if (open) {
+      container.innerHTML = bookPage(byId(open));
+      container.firstElementChild.classList.toggle('sq-lib-detail', Boolean(enter));
+      return;
+    }
+    container.innerHTML = `<div class="sq-lib ${enter}" data-sq-lib>
       <header><h1>Library</h1><p>Books to grow your faith and your life.</p></header>
       <div class="sq-lib-tabs" role="tablist">${[['featured', 'Featured'], ['discover', 'Discover'], ['mine', 'My Library']]
         .map(([id, label]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${view.tab === id}">${label}</button>`).join('')}</div>
@@ -156,11 +175,12 @@ export function renderLibraryScreen(container) {
     const el = e.target.closest('button');
     if (!el || !el.closest('[data-sq-lib]')) return;
     const d = el.dataset;
-    if (d.book) {
-      if (!open) listScroll = window.scrollY;
-      open = d.book; paint(); window.scrollTo(0, 0);
+    if ('retry' in d) {
+      load();
+    } else if (d.book) {
+      showBook(d.book);
     } else if (el.id === 'sq-lib-back') {
-      open = null; paint(); window.scrollTo(0, listScroll);
+      window.history.back();
     } else if ('read' in d) {
       const id = open;
       const at = history.findIndex((h) => h.id === id);
@@ -193,5 +213,30 @@ export function renderLibraryScreen(container) {
     }
   }, { signal });
 
-  paint();
+  // Each book page is a step in the browser history, so the phone's back button works.
+  function showBook(id) {
+    if (!open) listScroll = window.scrollY;
+    window.history.pushState({ sqBook: id }, '');
+    open = id; paint(); window.scrollTo(0, 0);
+  }
+  window.addEventListener('popstate', (e) => {
+    if (e.state?.sqReader || !container.querySelector('[data-sq-lib]')) return;
+    const id = byId(e.state?.sqBook)?.id || null;
+    if (id === open) return;
+    open = id; paint(); window.scrollTo(0, id ? 0 : listScroll);
+  }, { signal });
+
+  // Sample data is instant; the delay stands in for the real request.
+  function load() {
+    status = 'loading'; paint();
+    setTimeout(() => {
+      if (signal.aborted || !container.querySelector('[data-sq-lib]')) return;
+      status = preview === 'error' ? 'error' : 'ready';
+      preview = null;
+      paint();
+    }, loaded ? 0 : 500);
+    loaded = preview !== 'error';
+  }
+  let preview = new URLSearchParams(window.location.search).get('library');
+  load();
 }

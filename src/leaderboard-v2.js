@@ -40,8 +40,9 @@ const num = (n) => Number(n || 0).toLocaleString();
 export function shortName(full, fallback = 'Anonymous') {
   const parts = String(full || '').trim().split(/\s+/).filter(Boolean);
   if (parts.length < 2) return parts[0] || fallback;
-  const surname = parts[0];
-  const given = parts[parts.length - 1];
+  let surname = parts[0];
+  let given = parts[parts.length - 1].replace(/\.+$/, '');
+  if (given.length < 2) [given, surname] = [surname, given]; // already "Daniel P."
   return `${given}. ${Array.from(surname)[0].toUpperCase()}`;
 }
 

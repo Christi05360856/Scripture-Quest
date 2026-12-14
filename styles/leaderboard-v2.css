@@ -214,3 +214,14 @@
 .sq-lb-pod.pos-1 .sq-lb-medal { animation: sq-lb-float 2.4s ease-in-out infinite; }
 @keyframes sq-lb-float { 50% { transform: translateY(-4px) scale(1.1); } }
 @media (prefers-reduced-motion: reduce) { .sq-lb-pill, .sq-lb-pod.pos-1 .sq-lb-medal { animation: none; } }
+
+/* Narrow phones: give the name its room back. */
+.sq-lb-who small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 430px) {
+  .sq-lb-row { gap: 8px; padding-left: 10px; padding-right: 10px; }
+  .sq-lb-rank { width: 20px; }
+  .sq-lb-row .sq-lb-av { width: 36px; height: 36px; }
+  .sq-lb-row .sq-lb-xp { flex-direction: column; align-items: flex-end; gap: 0; }
+  .sq-lb-chal { width: 32px; height: 32px; }
+}
+.sq-lb-row.is-me .sq-lb-who strong { white-space: normal; line-height: 1.3; }
