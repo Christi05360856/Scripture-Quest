@@ -8,12 +8,11 @@ import { renderProfileScreen } from './profile-v2.js';
 import { renderFriendsScreen } from './friends-v2.js';
 import { renderBattlesAndRewards } from './battles-rewards-v2.js';
 import { renderLeaderboardScreen } from './leaderboard-v2.js';
-import { renderCommunitiesDiscovery } from './communities-v2.js';
-import { renderCommunitySpace } from './community-room-v2.js';
+import { renderLibraryScreen } from './library-v2.js';
 import { getOnboardingProfile } from './onboarding-v2.js';
 import { syncPhaseAShellState, renderBackButton, setImmersive, renderNotificationsPage } from './shell.js';
 
-const MAIN_SCREENS = ['home', 'learn', 'groups', 'profile'];
+const MAIN_SCREENS = ['home', 'learn', 'library', 'profile'];
 const PARENT = { battles: 'profile', badges: 'profile', friends: 'profile', revisions: 'home', notifications: 'home' };
 const ALIASES = { path: 'learn', journey: 'learn', rewards: 'badges', leaderboard: 'ranks' };
 
@@ -131,16 +130,9 @@ export function routeV2Screen(screenName = 'home', params = {}) {
     return;
   }
 
-  if (clean === 'groups') {
-    const backToGroups = () => routeV2Screen('groups');
-    renderCommunitiesDiscovery(host, {
-      user: window.sqCurrentUser || null,
-      onOpenCommunity: (community) => {
-        setImmersive(true);
-        setupBack(host, backToGroups);
-        renderCommunitySpace(host, { community, onBack: backToGroups });
-      }
-    });
+  // Communities are deferred to a later version; their files stay in src but are not loaded.
+  if (clean === 'library' || clean === 'groups') {
+    renderLibraryScreen(host);
     return;
   }
 

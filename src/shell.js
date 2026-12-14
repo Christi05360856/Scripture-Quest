@@ -36,7 +36,7 @@ const STORAGE_KEYS = {
   feed: 'sq_v2_notif_feed'
 };
 const NUDGE_SESSION_KEY = 'sq_v2_nudge_shown';
-const MAIN_TABS = ['home', 'learn', 'quiz', 'groups', 'profile'];
+const MAIN_TABS = ['home', 'learn', 'quiz', 'library', 'profile'];
 const TAB_ALIAS = { friends: 'profile', battles: 'profile', badges: 'profile', rewards: 'profile', ranks: 'profile', leaderboard: 'profile', revisions: 'learn' };
 
 const SAMPLE_WEB_VERSE = {
@@ -48,7 +48,7 @@ const ICONS = {
   home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>',
   learn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/></svg>',
   quiz: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h8l-1 8 10-12h-8z"/></svg>',
-  groups: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  library: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v16M9 4v16M13.5 5l5 14.5M3 20h18"/></svg>',
   profile: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>'
 };
@@ -93,7 +93,6 @@ export function getReadingSummary() {
 const DEFAULT_FEED = [
   { id: 'n1', icon: '🔄', title: '2 revisions due today', body: 'Keep what you learned fresh.', time: 'Now', target: 'revisions', read: false },
   { id: 'n2', icon: '👥', title: 'Amaka Obi sent you a friend request', body: '', time: '1h', target: 'profile', read: false },
-  { id: 'n3', icon: '💬', title: 'New message in Gospel Readers', body: 'Grace posted a reflection.', time: '2h', target: 'groups', read: false },
   { id: 'n4', icon: '🔥', title: 'Keep your streak alive', body: 'A few verses today still counts.', time: 'Yesterday', target: 'learn', read: true }
 ];
 
@@ -440,7 +439,7 @@ function renderNavBar(activeTab) {
     { id: 'home', label: 'Home' },
     { id: 'learn', label: 'Learn' },
     { id: 'quiz', label: 'Quiz', center: true },
-    { id: 'groups', label: 'Groups' },
+    { id: 'library', label: 'Library' },
     { id: 'profile', label: 'Profile' }
   ];
   return `
