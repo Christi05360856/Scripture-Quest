@@ -60,6 +60,7 @@ export const DEMO_USER = {
 };
 
 export const DEMO_STATS = {
+  unlockedAt: { longest_streak: '2026-12-13', first_quiz: '2026-11-02', streak7: '2026-11-20', xp2000: '2026-12-01' }, // sample dates
   totalXp: 2400, level: 5, currentLevelXp: 300, currentStreak: 8, longestStreak: 12,
   quizzesTaken: 11, bestScore: 93, perfectScores: 1, topThreeFinishes: 0
 };
@@ -91,7 +92,7 @@ export function resetDemoQuizAttempts(remaining = DEFAULT_ATTEMPTS) {
 export function startDemoAuth(onLogin) {
   enableDemoMode();
   resetDemoQuizAttempts(DEFAULT_ATTEMPTS);
-  try {
+  try { // a little reading history so the Learn screen and Home card have something to show
     if (!localStorage.getItem('sq_v2_reading')) {
       localStorage.setItem('sq_v2_reading', JSON.stringify({ v: 1, read: { mark: [1, 2, 3], john: [1] }, last: { book: 'mark', chapter: 3, at: Date.now() }, size: 'md' }));
     }
@@ -106,6 +107,9 @@ export function startDemoAuth(onLogin) {
   return () => {};
 }
 
+/**
+ * One-shot helper for UI buttons: enable demo, sign in as demo user, optionally route.
+ */
 export function simulateDemoSignIn(onLogin) {
   return new Promise((resolve) => {
     startDemoAuth((user, profile, stats) => {
@@ -115,12 +119,14 @@ export function simulateDemoSignIn(onLogin) {
   });
 }
 
+/** Clear demo identity from the store (caller handles routing / real sign-out). */
 export function simulateDemoSignOut() {
   disableDemoMode();
   try { window.sqCurrentUser = null; } catch (_) {}
   setState('auth', { user: null, profile: null, stats: null, ready: true, loading: false });
 }
 
+/* ---------------------------------------------------------------- weekly leaderboard */
 export function demoLeaderboard() {
   const p = (userId, displayName, points, level, streak) => ({ userId, displayName, points, level, streak });
   return [
@@ -134,6 +140,7 @@ export function demoLeaderboard() {
   ];
 }
 
+/* ---------------------------------------------------------------- daily quiz */
 const Q = (question, options, answer, category, difficulty, verseReference) =>
   ({ question, options, answer, category, difficulty, verseReference });
 
@@ -145,9 +152,9 @@ const DEMO_QUESTIONS = [
   Q('In which town was Jesus born?', ['Nazareth', 'Jerusalem', 'Bethlehem', 'Capernaum'], 2, 'NEW_TESTAMENT', 'easy', 'Luke 2:4-7'),
   Q('Who led the Israelites out of Egypt?', ['Joshua', 'Aaron', 'Moses', 'Samuel'], 2, 'OLD_TESTAMENT', 'easy', 'Exodus 3:10'),
   Q('Who defeated Goliath?', ['Saul', 'David', 'Jonathan', 'Samson'], 1, 'OLD_TESTAMENT', 'easy', '1 Samuel 17'),
-  Q('What was Jesus first miracle recorded in Johns Gospel?', ['Healing a blind man', 'Feeding the 5,000', 'Water into wine', 'Raising Lazarus'], 2, 'NEW_TESTAMENT', 'medium', 'John 2:1-11'),
+  Q('What was Jesus’ first miracle recorded in John’s Gospel?', ['Healing a blind man', 'Feeding the 5,000', 'Water into wine', 'Raising Lazarus'], 2, 'NEW_TESTAMENT', 'medium', 'John 2:1-11'),
   Q('How many books are in the New Testament?', ['21', '27', '39', '33'], 1, 'NEW_TESTAMENT', 'medium', ''),
-  Q('Who was thrown into the lions den?', ['Daniel', 'Shadrach', 'Elijah', 'Ezekiel'], 0, 'OLD_TESTAMENT', 'easy', 'Daniel 6:16'),
+  Q('Who was thrown into the lions’ den?', ['Daniel', 'Shadrach', 'Elijah', 'Ezekiel'], 0, 'OLD_TESTAMENT', 'easy', 'Daniel 6:16'),
   Q('Which sea did Moses part?', ['Dead Sea', 'Sea of Galilee', 'Red Sea', 'Mediterranean Sea'], 2, 'OLD_TESTAMENT', 'easy', 'Exodus 14:21'),
   Q('Which son of Jacob was sold into slavery by his brothers?', ['Benjamin', 'Joseph', 'Judah', 'Levi'], 1, 'OLD_TESTAMENT', 'medium', 'Genesis 37:28'),
   Q('Which disciple walked on water toward Jesus?', ['John', 'James', 'Peter', 'Philip'], 2, 'NEW_TESTAMENT', 'medium', 'Matthew 14:29'),
@@ -200,14 +207,16 @@ export function demoSubmit(answers) {
     xpEarned, xpBreakdown: { base, accuracy, completion, streak: 0 }, totalXp,
     leveledUp: false, oldLevel: 5, newLevel: 5, streak: DEMO_STATS.currentStreak + 1, streakBroken: false,
     longestStreak: Math.max(DEMO_STATS.longestStreak, DEMO_STATS.currentStreak + 1),
-    weeklyPoints: xpEarned, achievementUnlocks: percentage === 100 ? ['Perfect Score!'] : [], badgeUnlocks: []
+    weeklyPoints: xpEarned, achievementUnlocks: percentage === 100 ? ['Perfect Score! 🏆'] : [], badgeUnlocks: []
   };
 }
 
+/* ---------------------------------------------------------------- friends */
 const person = (id, name, streak, level, xp, extra = {}) => ({ id, name, streak, level, xp, ...extra });
 
 export function demoFriendsApi() {
   const wait = (ms = 320) => new Promise((r) => setTimeout(r, ms));
+  // Test hook: lets us verify that the UI rolls back when the server rejects an action.
   const mutate = async () => { await wait(); if (globalThis.__SQ_DEMO_FAIL) throw new Error('demo failure'); };
   const directory = [
     person('d-daniel', 'Daniel Park', 21, 9, 2480), person('d-miriam', 'Miriam Joy', 14, 8, 2140),

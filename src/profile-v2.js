@@ -9,7 +9,7 @@ import { getCurrentUser, getUserStats, subscribe } from './state/store.js';
 import { getProfile, openStreakSheet, toast, escapeHTML } from './shell.js';
 import { myAvatarHTML, saveMyAvatar, getMyAvatar } from './avatar-store-v2.js';
 import { openAvatarEditor } from './avatar-editor-v2.js';
-import { computeBadges, previewBadges, medallionHTML, openAchievementsPanel } from './achievements-v2.js';
+import { computeBadges, previewBadges, medallionHTML, openAchievementsPanel, openBadge } from './achievements-v2.js';
 import { renderMascot } from './mascot.js';
 import { avatarHTML } from './avatar-v2.js';
 import { getFriendsApi } from './friends-data-v2.js';
@@ -199,9 +199,10 @@ export function renderProfileScreen(container, { navigate, onOpenSettings, openA
         toast(synced ? 'Avatar saved' : 'Avatar saved on this device', { type: 'success' });
       }
     }));
-    const openAll = () => openAchievementsPanel(getUserStats() || {});
+    const who = { name: (q('h1')?.textContent || '').trim().split(' ')[0] };
+    const openAll = () => openAchievementsPanel(getUserStats() || {}, who);
     q('#sq-pf-ach-all')?.addEventListener('click', openAll);
-    container.querySelectorAll('[data-ach]').forEach((b) => b.addEventListener('click', openAll));
+    container.querySelectorAll('[data-ach]').forEach((b) => b.addEventListener('click', () => openBadge(getUserStats() || {}, b.dataset.ach, who)));
   }
 
   paint();

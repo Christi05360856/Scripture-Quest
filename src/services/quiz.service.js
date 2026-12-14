@@ -12,7 +12,7 @@ import { functions, db, auth } from '../firebase/config.js';
 import { setState, resetQuiz,
          getState }            from '../state/store.js';
 import { showToast }           from '../utils/toast.js';
-import {
+import { MAX_QUIZZES_PER_DAY,
   QUIZ_STATE_KEY,
   TOTAL_QUESTIONS,
   QUIZ_DURATION_SECS,
@@ -139,7 +139,7 @@ export async function checkDailyLimit() {
 
     const snap = await getDocs(q);
     const taken     = snap.size;
-    const maxPerDay = 2;
+    const maxPerDay = MAX_QUIZZES_PER_DAY;
     const remaining = Math.max(0, maxPerDay - taken);
 
     if (remaining <= 0) {
