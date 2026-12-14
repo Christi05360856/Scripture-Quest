@@ -9,7 +9,21 @@ import { openReader, readingPlace } from './library-reader-v2.js';
 
 const saved = new Set();
 const liked = new Set();
-const view = { tab: 'featured', query: '', category: null, topic: null };
+const view = { tab: 'featured', query: '', category: null, topic: null, shelf: 'reading', editing: false };
+
+// Temporary sample state for the preview. A reload resets all of it.
+const completed = new Set(['grace']);
+const downloaded = new Set(['pilgrim', 'presence']);
+const history = [{ id: 'presence', when: 'Yesterday' }, { id: 'harmattan', when: '3 days ago' }, { id: 'grace', when: 'Last week' }];
+const interests = new Set(['Faith', 'Prayer']);
+const INTERESTS = ['Faith', 'Prayer', 'Holy Spirit', 'Relationships', 'Marriage', 'Self-growth', 'Christian living', 'Theology', 'Finance', 'Literature'];
+const MY_SHELVES = {
+  reading: ['Reading', '📖', 'Nothing on the go', 'Open a book and it will wait for you here.'],
+  saved: ['Saved', '🔖', 'Nothing saved yet', 'Tap “Save for later” on any book.'],
+  downloaded: ['Downloads', '⬇️', 'No downloads', 'Offline reading is coming later.'],
+  completed: ['Finished', '🏁', 'No finished books yet', 'Your completed books will collect here.'],
+  history: ['History', '🕘', 'No history yet', 'Books you open will be listed here.']
+};
 
 const byId = (id) => BOOKS.find((b) => b.id === id);
 const inCategory = (b, c) => b.categories.some((t) => c.topics.includes(t));
@@ -78,6 +92,35 @@ function bookPage(b) {
   </div>`;
 }
 
+/** Rows for the selected shelf: [book, line under the title, progress or null]. */
+function myRows() {
+  if (view.shelf === 'history') return history.map((h) => [byId(h.id), h.when, null]);
+  if (view.shelf === 'saved') return [...saved].map((id) => [byId(id), byId(id).author, null]);
+  if (view.shelf === 'downloaded') return [...downloaded].map((id) => [byId(id), 'Sample download', null]);
+  if (view.shelf === 'completed') return [...completed].map((id) => [byId(id), 'Finished ✓', null]);
+  const open = new Map(continueReading.map((b) => [b.id, b.progress]));
+  BOOKS.forEach((b) => { const p = readingPlace(b.id); if (p) open.set(b.id, Math.max(1, Math.round((p.chapter / 3) * 100))); });
+  completed.forEach((id) => open.delete(id));
+  return [...open].map(([id, pct]) => [byId(id), `${pct}% read`, pct]);
+}
+
+function mine() {
+  if (view.editing) {
+    return `<section class="sq-lib-prefs"><h2>What do you like to read?</h2><p>Pick as many as you like. You can change them any time.</p>
+      <div class="sq-lib-chips wrap">${INTERESTS.map((t) => `<button type="button" class="sq-lib-chip big" data-interest="${t}" aria-pressed="${interests.has(t)}">${t}</button>`).join('')}</div>
+      <button type="button" class="sq-btn-primary" data-prefs="done">Done · ${interests.size} selected</button></section>`;
+  }
+  const rows = myRows();
+  const [, icon, title, hint] = MY_SHELVES[view.shelf];
+  return `<button type="button" class="sq-lib-interests" data-prefs="edit"><span>🎯</span>
+      <span><strong>Your reading interests</strong><small>${interests.size ? esc([...interests].join(', ')) : 'Choose what you enjoy'}</small></span><b>›</b></button>
+    <div class="sq-lib-chips">${Object.entries(MY_SHELVES).map(([k, v]) => `<button type="button" class="sq-lib-chip big" data-shelf="${k}" aria-pressed="${view.shelf === k}">${v[0]}</button>`).join('')}</div>
+    ${rows.length ? `<ul class="sq-lib-continue">${rows.map(([b, line, pct]) => `<li><button type="button" data-book="${b.id}">${cover(b)}
+        <span><strong>${esc(b.title)}</strong><small>${esc(line)}</small>${pct === null ? '' : `<span class="bar"><i style="width:${pct}%"></i></span>`}</span></button></li>`).join('')}</ul>`
+      : `<div class="sq-lib-empty"><span>${icon}</span><strong>${title}</strong><p>${hint}</p>
+          <button type="button" class="sq-btn-primary" data-tab="discover">Find a book</button></div>`}`;
+}
+
 /* ---------------------------------------------------------------- screen */
 export function renderLibraryScreen(container) {
   if (!container) return;
@@ -88,9 +131,9 @@ export function renderLibraryScreen(container) {
     if (open) { container.innerHTML = bookPage(byId(open)); return; }
     container.innerHTML = `<div class="sq-lib" data-sq-lib>
       <header><h1>Library</h1><p>Books to grow your faith and your life.</p></header>
-      <div class="sq-lib-tabs" role="tablist">${[['featured', 'Featured'], ['discover', 'Discover']]
+      <div class="sq-lib-tabs" role="tablist">${[['featured', 'Featured'], ['discover', 'Discover'], ['mine', 'My Library']]
         .map(([id, label]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${view.tab === id}">${label}</button>`).join('')}</div>
-      ${view.tab === 'featured' ? featured() : `
+      ${view.tab === 'featured' ? featured() : view.tab === 'mine' ? mine() : `
         <input type="search" class="sq-lib-search" placeholder="Search title, author or topic" aria-label="Search books" value="${esc(view.query)}" />
         <div class="sq-lib-results">${results()}</div>`}
     </div>`;
@@ -119,9 +162,24 @@ export function renderLibraryScreen(container) {
     } else if (el.id === 'sq-lib-back') {
       open = null; paint(); window.scrollTo(0, listScroll);
     } else if ('read' in d) {
-      openReader(byId(open), () => { if (container.querySelector('[data-sq-lib]')) paint(); });
+      const id = open;
+      const at = history.findIndex((h) => h.id === id);
+      if (at > -1) history.splice(at, 1);
+      history.unshift({ id, when: 'Just now' });
+      openReader(byId(id), (finished) => {
+        if (finished) completed.add(id);
+        else completed.delete(id);
+        if (container.querySelector('[data-sq-lib]')) paint();
+      });
     } else if (d.tab) {
-      view.tab = d.tab; paint();
+      view.tab = d.tab; view.editing = false; paint();
+    } else if (d.shelf) {
+      view.shelf = d.shelf; paint();
+    } else if (d.prefs) {
+      view.editing = d.prefs === 'edit'; paint();
+    } else if (d.interest) {
+      if (!interests.delete(d.interest)) interests.add(d.interest);
+      paint();
     } else if (d.category) {
       view.category = d.category; view.topic = null; refresh(); window.scrollTo(0, 0);
     } else if (d.topic) {

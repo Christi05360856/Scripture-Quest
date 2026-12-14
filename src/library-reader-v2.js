@@ -29,6 +29,7 @@ export const readingPlace = (id) => places.get(id);
 
 export function openReader(book, onClose) {
   if (document.getElementById('sq-reader')) return;
+  let finished = false;
   let { chapter = 0, top = 0 } = places.get(book.id) || {};
 
   const el = document.createElement('div');
@@ -87,7 +88,7 @@ export function openReader(book, onClose) {
     document.removeEventListener('keydown', onKey);
     document.body.style.overflow = '';
     el.remove();
-    onClose?.();
+    onClose?.(finished);
   }
   const close = () => history.back();
   const onKey = (e) => { if (e.key === 'Escape') close(); };
@@ -102,13 +103,13 @@ export function openReader(book, onClose) {
     else if (r === 'aa') { const p = q('.sq-rd-panel'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); }
     else if (r === 'prev') { chapter -= 1; show(); }
     else if (r === 'next') {
-      if (chapter === SAMPLE.length - 1) { places.delete(book.id); chapter = 0; page.scrollTop = 0; close(); }
+      if (chapter === SAMPLE.length - 1) { finished = true; page.removeEventListener('scroll', progress); places.delete(book.id); close(); }
       else { chapter += 1; show(); }
     } else if (size) { prefs.size = Math.min(26, Math.max(15, prefs.size + Number(size) * 1)); look(); }
     else if (themePick) { prefs.theme = themePick; look(); }
   });
   q('select').addEventListener('change', (e) => { chapter = Number(e.target.value); q('.sq-rd-panel').hidden = true; show(); });
-  page.addEventListener('scroll', () => progress(), { passive: true });
+  page.addEventListener('scroll', progress, { passive: true });
 
   show(top);
   page.focus({ preventScroll: true });
