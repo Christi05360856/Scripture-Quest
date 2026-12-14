@@ -5,6 +5,7 @@
 import '../styles/library-v2.css';
 import { BOOKS, SHELVES, bookOfWeek, continueReading, CATEGORIES, COLLECTIONS, details } from './library-data-v2.js';
 import { escapeHTML as esc, renderBackButton } from './shell.js';
+import { openReader, readingPlace } from './library-reader-v2.js';
 
 const saved = new Set();
 const liked = new Set();
@@ -63,7 +64,7 @@ function bookPage(b) {
     <div class="sq-lib-top">${renderBackButton('sq-lib-back')}</div>
     <header class="sq-lib-head">${cover(b)}<h1>${esc(b.title)}</h1><p>${esc(b.author)}</p></header>
     <div class="sq-lib-actions">
-      <button type="button" class="sq-btn-primary" disabled>Read Book · coming next</button>
+      <button type="button" class="sq-btn-primary" data-read>${readingPlace(b.id) ? `Continue · Chapter ${readingPlace(b.id).chapter + 1}` : 'Read Book'}</button>
       <button type="button" class="sq-lib-act" disabled>⬇ Download · soon</button>
       ${toggle(saved, 'save', '🔖 Saved', '🔖 Save for later')}
       ${toggle(liked, 'like', '♥ Liked', '♡ Like')}
@@ -71,7 +72,7 @@ function bookPage(b) {
     <section><h2>About this book</h2><p>${esc(b.about)}</p>
       <div class="sq-lib-chips wrap">${b.categories.map((c) => `<span class="sq-lib-chip">${esc(c)}</span>`).join('')}</div></section>
     <section><h2>About the author</h2><p>${esc(d.bio)}</p></section>
-    <dl class="sq-lib-facts">${[['First published', d.published], ['Format', 'Chapters'], ['File size', 'Not available'], ['Reading', 'Coming soon'], ['Download', 'Not yet available']]
+    <dl class="sq-lib-facts">${[['First published', d.published], ['Format', 'Chapters'], ['File size', 'Not available'], ['Reading', 'Sample preview'], ['Download', 'Not yet available']]
       .map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
     ${related.length ? shelf('Related books', related) : ''}
   </div>`;
@@ -117,6 +118,8 @@ export function renderLibraryScreen(container) {
       open = d.book; paint(); window.scrollTo(0, 0);
     } else if (el.id === 'sq-lib-back') {
       open = null; paint(); window.scrollTo(0, listScroll);
+    } else if ('read' in d) {
+      openReader(byId(open), () => { if (container.querySelector('[data-sq-lib]')) paint(); });
     } else if (d.tab) {
       view.tab = d.tab; paint();
     } else if (d.category) {
