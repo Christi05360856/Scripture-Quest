@@ -526,3 +526,8 @@
   height: 0;
   pointer-events: none;
 }
+/* Testament tabs + empty search */
+.sq-onb-testaments { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 12px; border-radius: var(--sq-radius-lg); background: var(--sq-bg-subtle); }
+.sq-onb-testaments button { min-height: 42px; border: 0; border-radius: var(--sq-radius-md); background: none; color: var(--sq-text-muted); font: inherit; font-weight: 800; }
+.sq-onb-testaments button[aria-selected="true"] { background: var(--sq-bg-surface); color: var(--sq-primary); box-shadow: var(--sq-shadow-xs); }
+.sq-onb-none { margin: 24px 0; text-align: center; color: var(--sq-text-muted); font-weight: 600; }

@@ -120,25 +120,21 @@
 
 /* ---------------------------------------------------------------- sign-in sheet */
 #auth-modal.modal {
-  align-items: flex-end;
-  justify-content: center;
-  padding: 0;
-  background: rgba(15, 23, 42, 0.55);
-}
-#auth-modal.modal .modal-content.sq-fd-auth {
-  width: 100%; max-width: 480px; margin: 0 auto;
-  max-height: 92vh; max-height: 92dvh; overflow-y: auto;
-  padding: var(--sq-space-2) var(--sq-space-5) calc(var(--sq-space-6) + var(--sq-safe-bottom));
-  text-align: left;
+  display: block; padding: 0; overflow-y: auto; overscroll-behavior: contain;
   background: var(--sq-bg-surface);
-  color: var(--sq-text-primary);
-  border: 0;
-  border-radius: 28px 28px 0 0;
-  box-shadow: 0 -12px 40px rgba(15, 23, 42, 0.3);
-  animation: sq-fd-sheet 0.32s var(--sq-ease) backwards;
+  backdrop-filter: none; -webkit-backdrop-filter: none; /* blur makes the screen jump when the keyboard opens */
 }
-@keyframes sq-fd-sheet { from { transform: translateY(60px); opacity: 0.4; } to { transform: none; opacity: 1; } }
-.sq-fd-sheet-handle { width: 44px; height: 5px; margin: var(--sq-space-2) auto var(--sq-space-4); border-radius: 3px; background: var(--sq-border-strong); }
+#auth-modal.modal.hidden { display: none; }
+#auth-modal.modal .modal-content.sq-fd-auth {
+  position: relative; width: 100%; max-width: 440px; min-height: 100%; margin: 0 auto; box-sizing: border-box;
+  padding: calc(var(--sq-safe-top, 0px) + 76px) var(--sq-space-5) calc(var(--sq-space-8) + var(--sq-safe-bottom, 0px));
+  text-align: left; background: transparent; color: var(--sq-text-primary);
+  border: 0; border-radius: 0; box-shadow: none; animation: sq-fd-page 0.25s ease both;
+}
+@keyframes sq-fd-page { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.sq-fd-close { position: absolute; top: calc(var(--sq-safe-top, 0px) + 12px); left: 12px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--sq-bg-subtle); color: var(--sq-text-muted); font-size: 1.1rem; cursor: pointer; }
+.sq-fd-label { margin: var(--sq-space-1) 0 calc(var(--sq-space-2) * -1); font-size: var(--sq-text-sm); font-weight: 800; color: var(--sq-text-primary); }
+body:has(#auth-modal:not(.hidden)) { overflow: hidden; }
 .sq-fd-auth-head { display: flex; align-items: center; gap: var(--sq-space-3); margin-bottom: var(--sq-space-5); }
 .sq-fd-auth-head h3 { margin: 0; font-size: var(--sq-text-xl); font-weight: 800; letter-spacing: -0.02em; color: var(--sq-text-primary); }
 .sq-fd-auth-head p { margin: 2px 0 0; color: var(--sq-text-muted); font-size: var(--sq-text-sm); }
