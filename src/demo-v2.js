@@ -18,8 +18,13 @@ import { setState } from './state/store.js';
 
 const KEY = 'sq_demo';
 const ATTEMPTS_KEY = 'sq_demo_quiz_attempts';
+const DEMO_IDENTITY_KEY = 'sq_demo_identity';
 const DEFAULT_ATTEMPTS = 1;
 
+/**
+ * Demo preview is the default auth path for Batch A (frontend product review).
+ * Set ?demo=0 to opt out. Once demo mode is enabled it stays on until disabled.
+ */
 export function isDemo() {
   try {
     const q = new URLSearchParams(window.location.search);
@@ -31,6 +36,8 @@ export function isDemo() {
       localStorage.setItem(KEY, '1');
       return true;
     }
+    // Batch A: treat demo as active whenever the flag is set OR the user is already
+    // in a demo session. Landing can also force-enable via enableDemoMode().
     return localStorage.getItem(KEY) === '1';
   } catch (_) {
     return false;
@@ -65,6 +72,46 @@ export const DEMO_STATS = {
   quizzesTaken: 11, bestScore: 93, perfectScores: 1, topThreeFinishes: 0
 };
 
+/** Fresh stats for a brand-new demo sign-up (no fabricated history). */
+export const DEMO_STATS_NEW = {
+  unlockedAt: {},
+  totalXp: 0, level: 1, currentLevelXp: 0, currentStreak: 0, longestStreak: 0,
+  quizzesTaken: 0, bestScore: 0, perfectScores: 0, topThreeFinishes: 0
+};
+
+function readStoredIdentity() {
+  try {
+    const raw = localStorage.getItem(DEMO_IDENTITY_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.email) return parsed;
+  } catch (_) { /* ignore */ }
+  return null;
+}
+
+function writeStoredIdentity(identity) {
+  try {
+    if (!identity) localStorage.removeItem(DEMO_IDENTITY_KEY);
+    else localStorage.setItem(DEMO_IDENTITY_KEY, JSON.stringify(identity));
+  } catch (_) { /* ignore */ }
+}
+
+function buildDemoUser({ name, email, isNew = false } = {}) {
+  const stored = readStoredIdentity();
+  const displayName = (name || stored?.displayName || DEMO_USER.displayName || 'Demo User').trim();
+  const mail = (email || stored?.email || DEMO_USER.email || 'demo@scripturequest.local').trim().toLowerCase();
+  const uid = stored?.uid || `demo-${mail.replace(/[^a-z0-9]/g, '').slice(0, 18) || 'user'}`;
+  const user = {
+    uid,
+    isDemo: true,
+    email: mail,
+    displayName,
+    metadata: { creationTime: isNew ? new Date().toISOString() : (stored?.createdAt || DEMO_USER.metadata.creationTime) }
+  };
+  writeStoredIdentity({ uid, email: mail, displayName, createdAt: user.metadata.creationTime });
+  return user;
+}
+
 function readAttempts() {
   try {
     const raw = sessionStorage.getItem(ATTEMPTS_KEY);
@@ -88,34 +135,72 @@ export function resetDemoQuizAttempts(remaining = DEFAULT_ATTEMPTS) {
 /**
  * Establish demo auth state in the store and invoke the same onLogin callback
  * the real auth listener uses. Safe to call from Sign in buttons.
+ *
+ * @param {Function} onLogin
+ * @param {{ name?: string, email?: string, isNew?: boolean, seedReading?: boolean }} [opts]
  */
-export function startDemoAuth(onLogin) {
+export function startDemoAuth(onLogin, opts = {}) {
   enableDemoMode();
   resetDemoQuizAttempts(DEFAULT_ATTEMPTS);
-  try { // a little reading history so the Learn screen and Home card have something to show
-    if (!localStorage.getItem('sq_v2_reading')) {
-      localStorage.setItem('sq_v2_reading', JSON.stringify({ v: 1, read: { mark: [1, 2, 3], john: [1] }, last: { book: 'mark', chapter: 3, at: Date.now() }, size: 'md' }));
-    }
-  } catch (_) { /* ignore */ }
-  const profile = { displayName: DEMO_USER.displayName, name: DEMO_USER.displayName };
-  const stats = { ...DEMO_STATS };
-  setState('auth', { user: DEMO_USER, profile, stats, ready: true, loading: false });
-  try { window.sqCurrentUser = DEMO_USER; } catch (_) {}
+  const isNew = Boolean(opts.isNew);
+  if (opts.seedReading !== false) {
+    try { // a little reading history so the Learn screen and Home card have something to show
+      if (!localStorage.getItem('sq_v2_reading')) {
+        localStorage.setItem('sq_v2_reading', JSON.stringify({ v: 1, read: { mark: [1, 2, 3], john: [1] }, last: { book: 'mark', chapter: 3, at: Date.now() }, size: 'md' }));
+      }
+    } catch (_) { /* ignore */ }
+  }
+  const user = buildDemoUser({ name: opts.name, email: opts.email, isNew });
+  const profile = {
+    displayName: user.displayName,
+    name: user.displayName,
+    email: user.email,
+    isDemo: true
+  };
+  const stats = isNew ? { ...DEMO_STATS_NEW } : { ...DEMO_STATS };
+  setState('auth', { user, profile, stats, ready: true, loading: false });
+  try { window.sqCurrentUser = user; } catch (_) {}
   Promise.resolve().then(() => {
-    if (typeof onLogin === 'function') onLogin(DEMO_USER, profile, stats);
+    if (typeof onLogin === 'function') onLogin(user, profile, stats);
   });
   return () => {};
 }
 
 /**
  * One-shot helper for UI buttons: enable demo, sign in as demo user, optionally route.
+ * Accepts optional { name, email, isNew } so Sign Up can show the entered identity.
  */
-export function simulateDemoSignIn(onLogin) {
+export function simulateDemoSignIn(onLogin, opts = {}) {
   return new Promise((resolve) => {
     startDemoAuth((user, profile, stats) => {
       if (typeof onLogin === 'function') onLogin(user, profile, stats);
       resolve({ user, profile, stats });
-    });
+    }, opts);
+  });
+}
+
+/**
+ * Demo Sign Up — accepts any reasonable email + non-empty password (validated by caller).
+ * Does NOT create a Firebase account. Isolates identity in localStorage only.
+ */
+export function simulateDemoRegister({ name, email, password } = {}, onLogin) {
+  if (!email || !String(email).trim()) {
+    return Promise.reject(new Error('Please enter a valid email address'));
+  }
+  if (!password || !String(password).length) {
+    return Promise.reject(new Error('Please enter a password'));
+  }
+  const displayName = (name && String(name).trim()) || String(email).split('@')[0] || 'Demo User';
+  // New accounts should re-run onboarding.
+  try {
+    localStorage.removeItem('sq_onboarding_seen_v1');
+    localStorage.removeItem('sq_v2_onboarding_profile');
+  } catch (_) { /* ignore */ }
+  return simulateDemoSignIn(onLogin, {
+    name: displayName,
+    email: String(email).trim(),
+    isNew: true,
+    seedReading: false
   });
 }
 
@@ -124,6 +209,24 @@ export function simulateDemoSignOut() {
   disableDemoMode();
   try { window.sqCurrentUser = null; } catch (_) {}
   setState('auth', { user: null, profile: null, stats: null, ready: true, loading: false });
+}
+
+/**
+ * Full demo onboarding restart for product-owner review.
+ * Clears onboarding seen flag + profile, signs out of demo, keeps demo mode enabled
+ * so the next Sign Up / Sign In immediately re-enters the journey.
+ */
+export function resetDemoOnboardingJourney() {
+  try {
+    localStorage.removeItem('sq_onboarding_seen_v1');
+    localStorage.removeItem('sq_v2_onboarding_profile');
+    localStorage.removeItem(DEMO_IDENTITY_KEY);
+    sessionStorage.removeItem(ATTEMPTS_KEY);
+  } catch (_) { /* ignore */ }
+  try { window.sqCurrentUser = null; } catch (_) {}
+  setState('auth', { user: null, profile: null, stats: null, ready: true, loading: false });
+  enableDemoMode();
+  return true;
 }
 
 /* ---------------------------------------------------------------- weekly leaderboard */

@@ -6,7 +6,7 @@
 // ============================================
 
 import { ONBOARDING_SEEN_KEY } from '../utils/constants.js';
-import { renderOnboardingWizard } from '../onboarding-v2.js';
+import { renderOnboardingWizard, ONBOARDING_KEY } from '../onboarding-v2.js';
 
 export function shouldShowOnboarding() {
   try {
@@ -20,9 +20,12 @@ export function markOnboardingSeen() {
   try { localStorage.setItem(ONBOARDING_SEEN_KEY, 'true'); } catch { /* storage unavailable */ }
 }
 
-// Lets Settings → "Replay tutorial" run the flow again.
+// Lets Settings → "Replay tutorial" / demo reset run the flow again.
 export function clearOnboardingSeen() {
-  try { localStorage.removeItem(ONBOARDING_SEEN_KEY); } catch { /* storage unavailable */ }
+  try {
+    localStorage.removeItem(ONBOARDING_SEEN_KEY);
+    localStorage.removeItem(ONBOARDING_KEY);
+  } catch { /* storage unavailable */ }
 }
 
 export function getOnboardingSeenKey() {
@@ -39,7 +42,10 @@ export function initOnboardingScreen(onDone) {
   area.innerHTML = '';
   window.scrollTo?.(0, 0);
   renderOnboardingWizard(area, {
-    onComplete: () => { if (typeof onDone === 'function') onDone(); }
+    onComplete: () => {
+      markOnboardingSeen();
+      if (typeof onDone === 'function') onDone();
+    }
   });
 }
 

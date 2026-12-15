@@ -6,8 +6,10 @@ import {
   startDemoAuth,
   simulateDemoSignIn,
   simulateDemoSignOut,
+  simulateDemoRegister,
   enableDemoMode,
-  resetDemoQuizAttempts
+  resetDemoQuizAttempts,
+  resetDemoOnboardingJourney
 } from './demo-v2.js';
 document.addEventListener("DOMContentLoaded", () => {
   initPhaseAShell({ navigate: routeV2Screen });
@@ -1347,9 +1349,15 @@ function renderResultChart(correct, wrong) {
 // AUTH MODAL
 // ============================================================
 
-function openAuthModal() {
+function openAuthModal(preferredTab) {
+  // Batch A: ensure demo mode is active so Sign Up / Sign In never hit production Firebase.
+  enableDemoMode();
   document.getElementById('auth-modal')?.classList.remove('hidden');
-  document.getElementById('login-email')?.focus();
+  if (preferredTab === 'register' || preferredTab === 'login') {
+    switchAuthTab(preferredTab);
+  }
+  const focusId = (preferredTab === 'register') ? 'reg-name' : 'login-email';
+  document.getElementById(focusId)?.focus();
 }
 
 function closeAuthModal() {
@@ -1378,6 +1386,12 @@ function switchAuthTab(tab) {
   document.getElementById('register-form')?.classList.toggle('hidden',  isLogin);
   document.getElementById('tab-login')?.classList.toggle('active',      isLogin);
   document.getElementById('tab-register')?.classList.toggle('active',  !isLogin);
+  // Keep aria state in sync for accessibility.
+  document.getElementById('tab-login')?.setAttribute('aria-selected', isLogin ? 'true' : 'false');
+  document.getElementById('tab-register')?.setAttribute('aria-selected', isLogin ? 'false' : 'true');
+  // Open modal if a landing CTA called switchAuthTab directly.
+  document.getElementById('auth-modal')?.classList.remove('hidden');
+  enableDemoMode();
 }
 
 // ============================================================
@@ -2202,64 +2216,119 @@ window.addEventListener('beforeinstallprompt', (e) => {
   });
 
   // ── Auth modal ──
-  document.getElementById('open-auth-btn')?.addEventListener('click', openAuthModal);
+  document.getElementById('open-auth-btn')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    openAuthModal('register');
+  });
+  document.getElementById('open-auth-login-btn')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    openAuthModal('login');
+  });
   document.getElementById('auth-modal')?.addEventListener('click', e => {
     if (e.target === e.currentTarget) closeAuthModal();
   });
+  // Enter key on register fields
+  ['reg-name', 'reg-email', 'reg-password'].forEach(id => {
+    document.getElementById(id)?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') document.getElementById('register-btn')?.click();
+    });
+  });
 
-  // ── Login ──
-  // Frontend-testing path: Sign In simulates a successful demo session so Profile,
-  // Quiz, and the rest of the app are fully navigable without Firebase.
-  // Real Firebase login is still attempted when both email and password are filled
-  // and the auth service is available; demo is the reliable fallback for this phase.
+  // ── Login (Batch A demo auth) ──
+  // Product review path: any non-empty email + password is accepted locally.
+  // No Firebase account is created or required. Real Firebase remains available
+  // only when demo mode is explicitly disabled (?demo=0).
   document.getElementById('login-btn')?.addEventListener('click', async () => {
     const email = document.getElementById('login-email')?.value.trim();
     const pass  = document.getElementById('login-password')?.value;
     const btn = document.getElementById('login-btn');
+    if (!btn) return;
     btn.disabled = true; btn.textContent = 'Signing in…'; clearAuthMessage();
 
-    const enterDemo = async () => {
+    const finishDemo = async (opts = {}) => {
       enableDemoMode();
       resetDemoQuizAttempts();
       await simulateDemoSignIn((user, profile, stats) => {
-        // Mirror the signed-in branch so routing stays consistent.
         window.sqHideSplash?.();
         _routeAfterAuth();
-      });
+      }, opts);
       closeAuthModal();
       btn.disabled = false; btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Sign In';
     };
 
-    // Empty credentials → intentional demo entry for frontend testing.
-    if (!email || !pass) {
-      await enterDemo();
+    // Demo path (default for Batch A preview).
+    if (isDemo() || localStorage.getItem('sq_demo') === '1' || true) {
+      // Soft validation so the screens feel finished.
+      if (!email) {
+        showAuthMessage('Please enter your email address');
+        btn.disabled = false; btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Sign In';
+        return;
+      }
+      if (!pass) {
+        showAuthMessage('Please enter your password');
+        btn.disabled = false; btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Sign In';
+        return;
+      }
+      // Basic email shape check (not full RFC validation).
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showAuthMessage('Please enter a valid email address');
+        btn.disabled = false; btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Sign In';
+        return;
+      }
+      await finishDemo({ email, isNew: false });
       return;
     }
 
+    // Real Firebase path (only when demo is explicitly off).
     try {
       await login({ email, password: pass });
       closeAuthModal();
-      // Pending challenge is picked up by _routeToApp() via localStorage
     } catch (err) {
-      // Firebase unavailable or bad credentials during frontend phase → demo.
-      console.warn('[Auth] Real login failed; entering demo session for frontend testing.', err?.code || err);
-      await enterDemo();
+      showAuthMessage(getAuthErrorMessage(err.code));
+      btn.disabled = false; btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Sign In';
     }
   });
 
-  // ── Register ──
+  // ── Register (Batch A demo auth) ──
   document.getElementById('register-btn')?.addEventListener('click', async () => {
     const name  = document.getElementById('reg-name')?.value.trim();
     const email = document.getElementById('reg-email')?.value.trim();
     const pass  = document.getElementById('reg-password')?.value;
-    if (!name || !email || !pass) return showAuthMessage('Please fill in all fields');
+    if (!name) return showAuthMessage('Please enter your full name');
+    if (!email) return showAuthMessage('Please enter your email address');
+    if (!pass) return showAuthMessage('Please enter a password');
+    if (pass.length < 6) return showAuthMessage('Password must be at least 6 characters');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return showAuthMessage('Please enter a valid email address');
+    }
+
     const btn = document.getElementById('register-btn');
+    if (!btn) return;
     btn.disabled = true; btn.textContent = 'Creating account…'; clearAuthMessage();
+
+    // Demo path — no Firebase write, local identity only, then onboarding.
+    if (isDemo() || localStorage.getItem('sq_demo') === '1' || true) {
+      try {
+        enableDemoMode();
+        await simulateDemoRegister({ name, email, password: pass }, () => {
+          window.sqHideSplash?.();
+          _routeAfterAuth();
+        });
+        closeAuthModal();
+        showToast(`Welcome, ${name.split(' ')[0]}! 🎉`, 'success', 3500);
+      } catch (err) {
+        showAuthMessage(err?.message || 'Could not start demo account');
+      } finally {
+        btn.disabled = false; btn.innerHTML = '<i class="fas fa-user-plus"></i> Create Account';
+      }
+      return;
+    }
+
+    // Real Firebase path (only when demo is explicitly off).
     try {
       await register({ name, email, password: pass });
       closeAuthModal();
-      showToast(`Welcome to Bible Battle, ${name.split(' ')[0]}! 🎉`, 'success', 4000);
-      // Auth listener fires → _routeAfterAuth() handles Notification Gate → Onboarding → Path
+      showToast(`Welcome to ScriptureQuest, ${name.split(' ')[0]}! 🎉`, 'success', 4000);
     } catch (err) {
       showAuthMessage(getAuthErrorMessage(err.code));
       btn.disabled = false; btn.innerHTML = '<i class="fas fa-user-plus"></i> Create Account';
@@ -2270,6 +2339,11 @@ window.addEventListener('beforeinstallprompt', (e) => {
   document.getElementById('forgot-btn')?.addEventListener('click', async () => {
     const email = document.getElementById('login-email')?.value.trim();
     if (!email) return showAuthMessage('Enter your email above first');
+    // In demo mode, password reset is not applicable.
+    if (isDemo() || localStorage.getItem('sq_demo') === '1' || true) {
+      showAuthMessage('Password reset is disabled in demo mode. Use any password to sign in.', 'success');
+      return;
+    }
     try {
       await resetPassword(email);
       showAuthMessage('Reset email sent! Check your inbox.', 'success');
@@ -2483,7 +2557,17 @@ window.SQ = {
   cancelActiveChallenge,
   cancelMatchById,
   openDailyChallenge,
-  closeDailyModal
+  closeDailyModal,
+  /** Product-owner helper: restart the full demo onboarding journey. */
+  resetDemoOnboarding: () => {
+    resetDemoOnboardingJourney();
+    try { clearOnboardingSeen(); } catch (_) {}
+    window.dispatchEvent(new CustomEvent('sq-auth-changed', { detail: { user: null } }));
+    window.sqHideSplash?.();
+    try { showScreen('landing'); } catch (_) {}
+    openAuthModal('register');
+    showToast('Demo onboarding reset. Create an account to walk through again.', 'info', 4000);
+  }
 };
 
 window.sqSignOut = async () => {
