@@ -52,3 +52,6 @@
 
 .sq-set-link { width: 100%; border: 0; background: transparent; text-align: left; font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .sq-set-link:active { background: var(--sq-bg-subtle); }
+
+/* sq-set-center: section headings follow the centred column on wide screens */
+.sq-settings-panel > .sq-set-label { margin-left: auto; margin-right: auto; padding-left: var(--sq-space-1); box-sizing: border-box; }

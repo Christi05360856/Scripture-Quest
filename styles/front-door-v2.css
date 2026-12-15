@@ -202,3 +202,6 @@ body:has(#auth-modal:not(.hidden)) { overflow: hidden; }
 #screen-onboarding-intro .onb-bottom-bar { display: none; }
 #screen-onboarding-intro .onboarding-screen-wrap { min-height: 100vh; min-height: 100dvh; padding: 0; }
 #screen-onboarding-intro .onb-slide-area { display: block; flex: 1; overflow-y: auto; padding: 0; text-align: left; }
+/* sq-eye-fix: the show-password button sat above the field because of the global button padding */
+#auth-modal .password-toggle-btn { padding: 0; min-width: 0; min-height: 0; line-height: 1; transform: none; box-shadow: none; }
+#auth-modal .password-toggle-btn:hover, #auth-modal .password-toggle-btn:active { transform: none; background: transparent; }

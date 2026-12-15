@@ -33,6 +33,7 @@ function setV2ShellVisible(visible) {
     if (!visible) el.style.display = 'none';
     else el.style.removeProperty('display');
   });
+  if (!visible) document.getElementById('app')?.classList.remove('sq-hidden'); // old screens (landing, onboarding) must show
   try { setImmersive?.(!visible); } catch (_) { /* optional */ }
   document.body.classList.toggle('sq-onboarding-active', !visible);
 }
