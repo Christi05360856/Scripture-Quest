@@ -1,5 +1,6 @@
 // Bundle legacy base styles through Vite so they load in Codespaces/dev and Vercel builds.
 // Without these, `.hidden` never applies and screens stack unstyled.
+import { initAuthUx } from './auth-ux-v2.js';
 import '../styles/variables.css';
 import '../styles/base.css';
 import '../styles/components.css';
@@ -1399,6 +1400,7 @@ function renderResultChart(correct, wrong) {
 // ============================================================
 
 function openAuthModal(preferredTab) {
+  initAuthUx();
   // Batch A: ensure demo mode is active so Sign Up / Sign In never hit production Firebase.
   enableDemoMode();
   document.getElementById('auth-modal')?.classList.remove('hidden');
