@@ -1,5 +1,13 @@
+// Bundle legacy base styles through Vite so they load in Codespaces/dev and Vercel builds.
+// Without these, `.hidden` never applies and screens stack unstyled.
+import '../styles/variables.css';
+import '../styles/base.css';
+import '../styles/components.css';
+import '../styles/path.css';
+import '../styles/onboarding.css';
+
 import { routeV2Screen } from './router-v2.js';
-import { initPhaseAShell, syncPhaseAShellState } from './shell.js';
+import { initPhaseAShell, syncPhaseAShellState, setImmersive } from './shell.js';
 import { renderHomeDashboard } from './home-v2.js';
 import {
   isDemo,
@@ -11,9 +19,26 @@ import {
   resetDemoQuizAttempts,
   resetDemoOnboardingJourney
 } from './demo-v2.js';
+
+/** Hide / show the v2 shell so legacy screens (onboarding, landing) are visible. */
+function setV2ShellVisible(visible) {
+  const shell = document.getElementById('sq-v2-shell-root');
+  const viewport = document.getElementById('sq-v2-viewport');
+  const floatingBack = document.getElementById('sq-floating-back');
+  [shell, viewport, floatingBack].forEach((el) => {
+    if (!el) return;
+    el.classList.toggle('sq-hidden', !visible);
+    el.classList.toggle('hidden', !visible);
+    if (!visible) el.style.display = 'none';
+    else el.style.removeProperty('display');
+  });
+  try { setImmersive?.(!visible); } catch (_) { /* optional */ }
+  document.body.classList.toggle('sq-onboarding-active', !visible);
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   initPhaseAShell({ navigate: routeV2Screen });
-  routeV2Screen("home");
+  // Do not force-route to home before auth decides onboarding vs app.
   // Splash stays until auth reports signed-in/out, with a short minimum so the progress
   // bar is actually visible. No extra delay after real work is already done beyond that floor.
   window.__sqSplashShownAt = Date.now();
@@ -219,6 +244,10 @@ function showScreen(name) {
 
   setState('nav', { current: name });
 
+  // Onboarding / notification gate / loading must not sit under the v2 shell.
+  const hideV2 = ['onboarding-intro', 'notification-gate', 'loading', 'landing'].includes(name);
+  setV2ShellVisible(!hideV2);
+
   const FAB_SCREENS = ['path','leaderboard'];
   setBattleFabVisible(FAB_SCREENS.includes(name));
   setDailyFabVisible(name === 'path');
@@ -263,27 +292,47 @@ function setDailyFabVisible(visible) {
 //     the auth state listener firing again.
 // ============================================================
 
-// Step 3 — final destination
+// Step 3 — final destination (v2 main app)
 function _routeToApp() {
   // Check if a challenge code was stored during sign-in
   const urlCode     = getChallengeCodeFromURL();
   const storedCode  = localStorage.getItem('sq_pending_challenge');
   const code        = urlCode || storedCode;
 
+  // Leave any legacy full-screen (onboarding) and show the v2 shell.
+  setV2ShellVisible(true);
+  // Hide legacy screens so they don't stack under the shell.
+  SCREENS.forEach(id => {
+    const el = document.getElementById(`screen-${id}`);
+    if (el) el.classList.add('hidden');
+  });
+  document.getElementById('bottom-nav')?.classList.add('hidden');
+
   if (code) {
     _pendingChallengeCode = code;
     if (urlCode)    clearChallengeFromURL();
     if (storedCode) localStorage.removeItem('sq_pending_challenge');
+  }
+
+  // Primary destination for v2 is the home dashboard, not the retired Path screen.
+  try {
+    routeV2Screen('home');
+  } catch (_) {
     showScreen('path');
-    setTimeout(() => showChallengeAcceptModal(code), 800);
-  } else {
-    showScreen('path');
+  }
+
+  if (code) {
+    setTimeout(() => {
+      try { showChallengeAcceptModal(code); } catch (_) {}
+    }, 800);
   }
 }
 
 // Step 2 — onboarding (once per lifetime, AFTER login)
 function _routeAfterNotificationGate() {
   if (shouldShowOnboarding()) {
+    // Ensure onboarding is on top of everything (including the v2 shell).
+    setV2ShellVisible(false);
     showScreen('onboarding-intro');
     initOnboardingScreen(() => {
       markOnboardingSeen();
