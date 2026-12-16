@@ -1,52 +1,50 @@
 /**
- * ScriptureQuest v2 — Demo mode (frontend testing)
+ * ScriptureQuest v2 — Demo mode (controlled dev/preview adapter only)
  *
- * Temporary arrangement so Profile, Quiz, Home, etc. can be explored without Firebase.
- * Real auth services, security rules, and production paths stay intact — this layer is
- * swapped out when backend integration is ready.
+ * Production builds default strictly to real Firebase Authentication and never permit
+ * demo mode unless explicitly enabled at build time via VITE_ENABLE_DEMO=true.
  *
- * Enable:
- *   - ?demo=1  (persists in localStorage)
- *   - enableDemoMode() / simulateDemoSignIn() from Sign in buttons
- * Disable:
- *   - ?demo=0  or disableDemoMode() / simulateDemoSignOut()
- *
- * Note: previously hard-gated on import.meta.env.DEV, which blocked Vercel preview
- * testing. The localStorage flag is now the source of truth for this frontend phase.
+ * When demo mode is permitted (local Vite dev or explicit preview build):
+ *   - ?demo=1 or localStorage sq_demo=1 enables demo mode
+ *   - ?demo=0 disables demo mode
+ *   - VITE_DEFAULT_DEMO=true defaults preview sessions to demo unless ?demo=0
  */
 import { setState } from './state/store.js';
+import {
+  DEMO_STORAGE_KEY as KEY,
+  isDemoAllowed as _isDemoAllowed,
+  isDemo as _isDemo
+} from './utils/demoGate.mjs';
 
-const KEY = 'sq_demo';
 const ATTEMPTS_KEY = 'sq_demo_quiz_attempts';
 const DEMO_IDENTITY_KEY = 'sq_demo_identity';
 const DEFAULT_ATTEMPTS = 1;
 
-/**
- * Demo preview is the default auth path for Batch A (frontend product review).
- * Set ?demo=0 to opt out. Once demo mode is enabled it stays on until disabled.
- */
-export function isDemo() {
-  try {
-    const q = new URLSearchParams(window.location.search);
-    if (q.get('demo') === '0') {
-      localStorage.removeItem(KEY);
-      return false;
-    }
-    if (q.has('demo') && q.get('demo') !== '0') {
-      localStorage.setItem(KEY, '1');
-      return true;
-    }
-    // Batch A: treat demo as active whenever the flag is set OR the user is already
-    // in a demo session. Landing can also force-enable via enableDemoMode().
-    return localStorage.getItem(KEY) === '1';
-  } catch (_) {
-    return false;
-  }
+function defaultEnv() {
+  try { return import.meta.env || {}; } catch (_) { return {}; }
 }
 
-/** Turn demo mode on (persisted). Does not by itself sign the user in. */
-export function enableDemoMode() {
-  try { localStorage.setItem(KEY, '1'); } catch (_) {}
+/** True only in Vite dev or an explicitly configured preview build (never in standard prod). */
+export function isDemoAllowed(env = defaultEnv()) {
+  return _isDemoAllowed(env);
+}
+
+/**
+ * Evaluates whether demo auth/preview mode is currently active.
+ * Always returns false in production unless VITE_ENABLE_DEMO === 'true'.
+ */
+export function isDemo(
+  env = defaultEnv(),
+  search = (typeof window !== 'undefined' ? window.location.search : ''),
+  storage = (typeof localStorage !== 'undefined' ? localStorage : null)
+) {
+  return _isDemo(env, search, storage);
+}
+
+/** Turn demo mode on (persisted) when allowed in this environment. */
+export function enableDemoMode(env = defaultEnv()) {
+  if (!isDemoAllowed(env)) return false;
+  try { localStorage.setItem(KEY, '1'); return true; } catch (_) { return false; }
 }
 
 /** Turn demo mode off and clear demo quiz attempt counters. */
@@ -140,6 +138,9 @@ export function resetDemoQuizAttempts(remaining = DEFAULT_ATTEMPTS) {
  * @param {{ name?: string, email?: string, isNew?: boolean, seedReading?: boolean }} [opts]
  */
 export function startDemoAuth(onLogin, opts = {}) {
+  if (!isDemoAllowed()) {
+    return () => {};
+  }
   enableDemoMode();
   resetDemoQuizAttempts(DEFAULT_ATTEMPTS);
   const isNew = Boolean(opts.isNew);
@@ -171,6 +172,9 @@ export function startDemoAuth(onLogin, opts = {}) {
  * Accepts optional { name, email, isNew } so Sign Up can show the entered identity.
  */
 export function simulateDemoSignIn(onLogin, opts = {}) {
+  if (!isDemoAllowed()) {
+    return Promise.reject(new Error('Demo mode is disabled in this environment.'));
+  }
   return new Promise((resolve) => {
     startDemoAuth((user, profile, stats) => {
       if (typeof onLogin === 'function') onLogin(user, profile, stats);
@@ -184,6 +188,9 @@ export function simulateDemoSignIn(onLogin, opts = {}) {
  * Does NOT create a Firebase account. Isolates identity in localStorage only.
  */
 export function simulateDemoRegister({ name, email, password } = {}, onLogin) {
+  if (!isDemoAllowed()) {
+    return Promise.reject(new Error('Demo mode is disabled in this environment.'));
+  }
   if (!email || !String(email).trim()) {
     return Promise.reject(new Error('Please enter a valid email address'));
   }
@@ -217,6 +224,7 @@ export function simulateDemoSignOut() {
  * so the next Sign Up / Sign In immediately re-enters the journey.
  */
 export function resetDemoOnboardingJourney() {
+  if (!isDemoAllowed()) return false;
   try {
     localStorage.removeItem('sq_onboarding_seen_v1');
     localStorage.removeItem('sq_v2_onboarding_profile');

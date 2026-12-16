@@ -14,16 +14,33 @@ import {
 } from 'firebase/auth';
 
 import {
-  doc, getDoc, setDoc, updateDoc,
-  serverTimestamp
+  doc, getDoc, updateDoc
 } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
 
-import { auth, db }               from '../firebase/config.js';
+import { auth, db, functions }   from '../firebase/config.js';
 import { setState, resetQuiz }    from '../state/store.js';
 import { initTheme }              from './theme.service.js';
 import { showToast }              from '../utils/toast.js';
-import { QUIZ_STATE_KEY }         from '../utils/constants.js';
+import { QUIZ_STATE_KEY, FUNCTIONS } from '../utils/constants.js';
 import { getCurrentWeekId }       from '../utils/week.js';
+
+const _initialiseUserProfile = httpsCallable(functions, FUNCTIONS.INITIALISE_USER_PROFILE);
+
+/** Best-effort browser IANA timezone (validated/fallback handled authoritatively server-side). */
+export function getBrowserTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+}
+
+/** Idempotent server-side profile/stats/dailyState bootstrap using authenticated UID. */
+export async function ensureUserProfileInitialized({ displayName = '', timezone = getBrowserTimeZone(), syncTimezone = false } = {}) {
+  const res = await _initialiseUserProfile({ displayName, timezone, syncTimezone });
+  return res.data;
+}
 
 // ── Register new user ──
 export async function register({ name, email, password }) {
@@ -36,32 +53,10 @@ export async function register({ name, email, password }) {
   // Set display name on Firebase Auth
   await updateProfile(user, { displayName: name.trim() });
 
-  // Create Firestore user document (safe profile fields only)
-  await setDoc(doc(db, 'users', user.uid), {
-    displayName:      name.trim(),
-    email:            email.toLowerCase(),
-    role:             'user',
-    phoneNumber:      '',
-    networkProvider:  '',
-    profileComplete:  false,
-    themePreference:  'light',
-    soundEnabled:     true,
-    createdAt:        serverTimestamp()
-  });
-
-  // Create userStats document (all competitive state — Cloud Function authority)
-  await setDoc(doc(db, 'userStats', user.uid), {
-    totalXp:          0,
-    level:            1,
-    currentLevelXp:   0,
-    currentStreak:    0,
-    longestStreak:    0,
-    quizzesTaken:     0,
-    bestScore:        0,
-    perfectScores:    0,
-    topThreeFinishes: 0,
-    totalRewardsClaimed: 0,
-    updatedAt:        serverTimestamp()
+  // Server-authoritative idempotent bootstrap for users/{uid}, userStats/{uid}, userDailyState/{uid}
+  await ensureUserProfileInitialized({
+    displayName: name.trim(),
+    timezone: getBrowserTimeZone()
   });
 
   return userCred;
@@ -161,7 +156,14 @@ export function initAuthListener(onLogin, onLogout) {
       setState('auth', { loading: true });
 
       try {
-        const { profile, stats } = await fetchUserData(user.uid);
+        let { profile, stats } = await fetchUserData(user.uid);
+        if (!profile || !stats || !profile.timezone) {
+          await ensureUserProfileInitialized({
+            displayName: user.displayName || '',
+            timezone: getBrowserTimeZone()
+          });
+          ({ profile, stats } = await fetchUserData(user.uid));
+        }
         setState('auth', {
           user,
           profile,
@@ -203,6 +205,8 @@ export default {
   login,
   logout,
   fetchUserData,
+  ensureUserProfileInitialized,
+  getBrowserTimeZone,
   updateProfile_,
   updateThemePreference,
   resetPassword,

@@ -1,8 +1,6 @@
 import * as functions from 'firebase-functions';
-import * as admin from 'firebase-admin';
+import { admin, db } from '../firebaseAdmin';
 import { log, logError } from '../utils/helpers';
-
-const db = admin.firestore();
 
 export const completeBattle = functions.https.onCall(async (data, context) => {
   if (!context.auth) {

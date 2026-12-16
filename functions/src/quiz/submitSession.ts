@@ -1,12 +1,10 @@
 import * as functions from 'firebase-functions';
-import * as admin from 'firebase-admin';
+import { admin, db } from '../firebaseAdmin';
 import {
   getCurrentWeekId, getTodayDateString,
   calculateXp, calculateLevel, calculateStreak, calculateScore,
   isSuspiciousSubmission, safeCommit, log, logError
 } from '../utils/helpers';
-
-const db = admin.firestore();
 
 interface SubmitData { sessionId: string; answers: Record<string, number>; }
 

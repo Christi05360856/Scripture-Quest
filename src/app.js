@@ -12,6 +12,7 @@ import { initPhaseAShell, syncPhaseAShellState, setImmersive } from './shell.js'
 import { renderHomeDashboard } from './home-v2.js';
 import {
   isDemo,
+  isDemoAllowed,
   startDemoAuth,
   simulateDemoSignIn,
   simulateDemoSignOut,
@@ -1190,12 +1191,13 @@ function initSettingsScreen() {
 
 async function handleStartQuiz(resume = false) {
   let user = getCurrentUser();
-  // Frontend testing: enter demo session rather than blocking on auth modal.
   if (!user) {
-    enableDemoMode();
-    resetDemoQuizAttempts();
-    await simulateDemoSignIn();
-    user = getCurrentUser() || window.sqCurrentUser;
+    if (isDemo()) {
+      enableDemoMode();
+      resetDemoQuizAttempts();
+      await simulateDemoSignIn();
+      user = getCurrentUser() || window.sqCurrentUser;
+    }
     if (!user) { openAuthModal(); return; }
   }
 
@@ -2308,8 +2310,8 @@ window.addEventListener('beforeinstallprompt', (e) => {
       btn.disabled = false; btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Sign In';
     };
 
-    // Demo path (default for Batch A preview).
-    if (isDemo() || localStorage.getItem('sq_demo') === '1' || true) {
+    // Demo path (only when explicitly enabled in a permitted dev/preview environment).
+    if (isDemo()) {
       // Soft validation so the screens feel finished.
       if (!email) {
         showAuthMessage('Please enter your email address');
@@ -2332,16 +2334,22 @@ window.addEventListener('beforeinstallprompt', (e) => {
     }
 
     // Real Firebase path (only when demo is explicitly off).
+    if (!email || !pass) {
+      showAuthMessage(!email ? 'Please enter your email address' : 'Please enter your password');
+      btn.disabled = false; btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Sign In';
+      return;
+    }
     try {
       await login({ email, password: pass });
       closeAuthModal();
     } catch (err) {
       showAuthMessage(getAuthErrorMessage(err.code));
+    } finally {
       btn.disabled = false; btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Sign In';
     }
   });
 
-  // ── Register (Batch A demo auth) ──
+  // ── Register ──
   document.getElementById('register-btn')?.addEventListener('click', async () => {
     const name  = document.getElementById('reg-name')?.value.trim();
     const email = document.getElementById('reg-email')?.value.trim();
@@ -2358,8 +2366,8 @@ window.addEventListener('beforeinstallprompt', (e) => {
     if (!btn) return;
     btn.disabled = true; btn.textContent = 'Creating account…'; clearAuthMessage();
 
-    // Demo path — no Firebase write, local identity only, then onboarding.
-    if (isDemo() || localStorage.getItem('sq_demo') === '1' || true) {
+    // Demo path (only when explicitly enabled in a permitted dev/preview environment).
+    if (isDemo()) {
       try {
         enableDemoMode();
         await simulateDemoRegister({ name, email, password: pass }, () => {
@@ -2383,6 +2391,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
       showToast(`Welcome to ScriptureQuest, ${name.split(' ')[0]}! 🎉`, 'success', 4000);
     } catch (err) {
       showAuthMessage(getAuthErrorMessage(err.code));
+    } finally {
       btn.disabled = false; btn.innerHTML = '<i class="fas fa-user-plus"></i> Create Account';
     }
   });
@@ -2392,7 +2401,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
     const email = document.getElementById('login-email')?.value.trim();
     if (!email) return showAuthMessage('Enter your email above first');
     // In demo mode, password reset is not applicable.
-    if (isDemo() || localStorage.getItem('sq_demo') === '1' || true) {
+    if (isDemo()) {
       showAuthMessage('Password reset is disabled in demo mode. Use any password to sign in.', 'success');
       return;
     }
@@ -2417,12 +2426,15 @@ window.addEventListener('beforeinstallprompt', (e) => {
     btn.addEventListener('click', async () => {
       const target = btn.dataset.screen;
       if (!target) return;
-      // Frontend testing: if no user yet, enter a demo session instead of blocking navigation.
       if (!['path','settings'].includes(target) && !getCurrentUser()) {
-        enableDemoMode();
-        resetDemoQuizAttempts();
-        await simulateDemoSignIn(() => { _routeAfterAuth(); });
-        // Fall through so the requested tab still opens after demo auth.
+        if (isDemo()) {
+          enableDemoMode();
+          resetDemoQuizAttempts();
+          await simulateDemoSignIn(() => { _routeAfterAuth(); });
+        } else {
+          openAuthModal();
+          return;
+        }
       }
       if (getState('nav')?.current === 'leaderboard' && target !== 'leaderboard') {
         unsubscribeLeaderboard();
@@ -2627,8 +2639,12 @@ window.SQ = {
   cancelMatchById,
   openDailyChallenge,
   closeDailyModal,
-  /** Product-owner helper: restart the full demo onboarding journey. */
+  /** Product-owner helper: restart the full demo onboarding journey (dev/preview only). */
   resetDemoOnboarding: () => {
+    if (!isDemoAllowed()) {
+      showToast('Demo mode is disabled in this environment.', 'info', 3000);
+      return;
+    }
     resetDemoOnboardingJourney();
     try { clearOnboardingSeen(); } catch (_) {}
     window.dispatchEvent(new CustomEvent('sq-auth-changed', { detail: { user: null } }));

@@ -14,11 +14,8 @@
 // ============================================
 
 import * as functions from 'firebase-functions';
-import * as admin      from 'firebase-admin';
+import { admin, db, messaging } from '../firebaseAdmin';
 import { log, logError } from '../utils/helpers';
-
-const db        = admin.firestore();
-const messaging = admin.messaging();
 
 export const sendChallengeNotification = functions.https.onCall(async (data, context) => {
   if (!context.auth) {

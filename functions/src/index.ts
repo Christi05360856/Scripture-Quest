@@ -1,3 +1,7 @@
+// Ensure single central Admin SDK initialization before any module uses Firestore/Messaging.
+import './firebaseAdmin';
+
+export { initialiseUserProfile }      from './auth/initialiseUserProfile';
 export { createQuizSession }          from './quiz/createSession';
 export { submitQuizSession }          from './quiz/submitSession';
 export { processRewardClaim }         from './rewards/processRewardClaim';

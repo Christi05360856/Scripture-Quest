@@ -1,8 +1,6 @@
 import * as functions from 'firebase-functions';
-import * as admin from 'firebase-admin';
+import { admin, db } from '../firebaseAdmin';
 import { getCurrentWeekId, log } from '../utils/helpers';
-
-const db = admin.firestore();
 
 // ── Weekly XP prizes (replaces old data-bundle prizes) ──
 // Update these numbers any time without touching the rest of the logic.

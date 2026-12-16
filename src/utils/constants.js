@@ -48,6 +48,7 @@ export const COLLECTIONS = {
 };
 
 export const FUNCTIONS = {
+  INITIALISE_USER_PROFILE:    'initialiseUserProfile',
   CREATE_SESSION:             'createQuizSession',
   SUBMIT_SESSION:             'submitQuizSession',
   CLAIM_REWARD:               'processRewardClaim',

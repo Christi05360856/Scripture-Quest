@@ -3,10 +3,12 @@
   "version": "4.0.0",
   "description": "ScriptureQuest v4 — Firebase Cloud Functions",
   "scripts": {
-    "build":  "tsc",
-    "serve":  "npm run build && firebase emulators:start --only functions",
+    "build": "tsc",
+    "test": "npm run build && node --test tests/unit/*.test.js",
+    "test:emulator": "npm run build && node --test tests/emulator/*.test.js",
+    "serve": "npm run build && firebase emulators:start --only functions",
     "deploy": "firebase deploy --only functions",
-    "logs":   "firebase functions:log"
+    "logs": "firebase functions:log"
   },
   "engines": { "node": "20" },
   "main": "lib/index.js",

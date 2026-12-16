@@ -1,5 +1,5 @@
 import * as functions from 'firebase-functions';
-import * as admin from 'firebase-admin';
+import { admin } from '../firebaseAdmin';
 
 export const onMatchUpdate = functions.firestore
   .document('matches/{matchId}')

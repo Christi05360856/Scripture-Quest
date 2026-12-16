@@ -4,7 +4,7 @@
 // Server-side authority — no frontend copies.
 // ============================================
 
-import * as admin from 'firebase-admin';
+import { admin } from '../firebaseAdmin';
 
 // ── Week epoch (must match frontend constants.js) ──
 const WEEK_EPOCH_MS = new Date('2026-05-04T08:00:00Z').getTime();

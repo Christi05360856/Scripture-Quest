@@ -6,10 +6,9 @@
 // ============================================
 
 import * as functions from 'firebase-functions';
-import * as admin from 'firebase-admin';
+import { admin, db } from '../firebaseAdmin';
 import { getCurrentWeekId, getTodayBoundaries, log, logError } from '../utils/helpers';
 
-const db = admin.firestore();
 interface QuestionDoc { id: string; question?: string; options?: string[]; category?: string; difficulty?: string; verseReference?: string; isActive?: boolean; }
 
 const TOTAL_QUESTIONS   = 15;

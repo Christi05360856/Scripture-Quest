@@ -1,8 +1,6 @@
 import * as functions from 'firebase-functions';
-import * as admin from 'firebase-admin';
+import { admin, db } from '../firebaseAdmin';
 import { getCurrentWeekId, log } from '../utils/helpers';
- 
-const db = admin.firestore();
  
 export const processRewardClaim = functions.https.onCall(async (data, context) => {
   if (!context.auth) throw new functions.https.HttpsError('unauthenticated', 'Login required.');
