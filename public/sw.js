@@ -51,16 +51,13 @@ firebaseMessaging.onBackgroundMessage(payload => {
 // PWA CACHE SETUP
 // ============================================
 
-const SW_VERSION    = 'sq-v4.0.1';
+const SW_VERSION    = 'sq-v4.0.2';
 const CACHE_STATIC  = `${SW_VERSION}-static`;
 const CACHE_DYNAMIC = `${SW_VERSION}-dynamic`;
 
 const STATIC_ASSETS = [
   '/',
   '/index.html',
-  '/styles/variables.css',
-  '/styles/base.css',
-  '/styles/components.css',
   'https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap',
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css'
 ];
@@ -111,6 +108,10 @@ self.addEventListener('fetch', event => {
     event.respondWith(fetch(request)); return;
   }
   if (request.method !== 'GET') {
+    event.respondWith(fetch(request)); return;
+  }
+  // Never cache Vite dev module/CSS requests
+  if (url.pathname.startsWith('/@') || url.pathname.startsWith('/src/') || url.pathname.startsWith('/styles/') || url.searchParams.has('import')) {
     event.respondWith(fetch(request)); return;
   }
   if (request.mode === 'navigate' || request.headers.get('Accept')?.includes('text/html')) {

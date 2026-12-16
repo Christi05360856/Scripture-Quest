@@ -2520,21 +2520,38 @@ window.addEventListener('beforeinstallprompt', (e) => {
   document.getElementById('lb-refresh-btn')?.addEventListener('click', initLeaderboardScreen);
 
   // ── Service Worker ──
+  // In Vite dev mode, never register a cache-first SW (it serves stale modules/CSS);
+  // instead, unregister any previously installed SW and purge old caches.
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').then(reg => {
-      console.log('[SW] Registered:', reg.scope);
-      reg.update();
-      reg.addEventListener('updatefound', () => {
-        const w = reg.installing;
-        w.addEventListener('statechange', () => {
-          if (w.state === 'installed' && navigator.serviceWorker.controller) {
-            console.log('[SW] New version — reloading…');
-            w.postMessage({ type: 'SKIP_WAITING' });
-            window.location.reload();
-          }
+    if (import.meta.env?.DEV) {
+      navigator.serviceWorker.getRegistrations().then(async regs => {
+        const hadController = Boolean(navigator.serviceWorker.controller);
+        await Promise.all(regs.map(r => r.unregister()));
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.filter(k => k.startsWith('sq-')).map(k => caches.delete(k)));
+        }
+        if (hadController && !sessionStorage.getItem('sq_sw_dev_reloaded')) {
+          sessionStorage.setItem('sq_sw_dev_reloaded', '1');
+          window.location.reload();
+        }
+      }).catch(() => {});
+    } else {
+      navigator.serviceWorker.register('/sw.js').then(reg => {
+        console.log('[SW] Registered:', reg.scope);
+        reg.update();
+        reg.addEventListener('updatefound', () => {
+          const w = reg.installing;
+          w.addEventListener('statechange', () => {
+            if (w.state === 'installed' && navigator.serviceWorker.controller) {
+              console.log('[SW] New version — reloading…');
+              w.postMessage({ type: 'SKIP_WAITING' });
+              window.location.reload();
+            }
+          });
         });
-      });
-    }).catch(err => console.warn('[SW] Registration failed:', err));
+      }).catch(err => console.warn('[SW] Registration failed:', err));
+    }
   }
 });
 

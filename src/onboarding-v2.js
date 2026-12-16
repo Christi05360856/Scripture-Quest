@@ -96,12 +96,6 @@ const GOALS = [
     title: 'Remember what I read',
     desc: 'Quizzes and review that make Scripture stick.',
     icon: '🎯'
-  },
-  {
-    id: 'community',
-    title: 'Grow with others',
-    desc: 'Accountability and shared insight.',
-    icon: '🤝'
   }
 ];
 
@@ -114,9 +108,15 @@ const PROMISES = [
 const GOAL_LABELS = {
   habit: 'Daily habit',
   deep: 'Deep study',
-  quiz: 'Remember more',
-  community: 'Grow together'
+  quiz: 'Remember more'
 };
+
+const VALID_GOAL_IDS = new Set(GOALS.map((g) => g.id));
+
+function sanitizeGoals(list) {
+  const clean = (Array.isArray(list) ? list : []).filter((id) => VALID_GOAL_IDS.has(id));
+  return clean.length ? clean : ['habit'];
+}
 
 export const ONBOARDING_KEY = 'sq_v2_onboarding_profile';
 
@@ -124,15 +124,18 @@ const CHECK_SVG = `<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" st
 
 export function getOnboardingProfile() {
   try {
-    return JSON.parse(localStorage.getItem(ONBOARDING_KEY) || 'null') || {
-      goals: ['habit'],
-      monthlyBook: 'Mark',
-      promises: ['daily_verse'],
-      completed: false
-    };
-  } catch (_) {
-    return { goals: ['habit'], monthlyBook: 'Mark', promises: ['daily_verse'], completed: false };
-  }
+    const parsed = JSON.parse(localStorage.getItem(ONBOARDING_KEY) || 'null');
+    if (parsed && typeof parsed === 'object') {
+      return {
+        ...parsed,
+        goals: sanitizeGoals(parsed.goals),
+        monthlyBook: parsed.monthlyBook || 'Mark',
+        promises: Array.isArray(parsed.promises) ? parsed.promises : ['daily_verse'],
+        completed: Boolean(parsed.completed)
+      };
+    }
+  } catch (_) { /* ignore */ }
+  return { goals: ['habit'], monthlyBook: 'Mark', promises: ['daily_verse'], completed: false };
 }
 
 export function renderOnboardingWizard(container, { onComplete } = {}) {
@@ -142,7 +145,7 @@ export function renderOnboardingWizard(container, { onComplete } = {}) {
 
   const state = {
     step: 0, // 0 = hook, 1 = goals, 2 = book, 3 = promises, 4 = payoff
-    goals: new Set(existing.goals || ['habit']),
+    goals: new Set(sanitizeGoals(existing.goals)),
     monthlyBook: existing.monthlyBook || 'Mark',
     promises: new Set(existing.promises || ['daily_verse']),
     search: '',
