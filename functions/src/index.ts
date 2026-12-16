@@ -5,6 +5,10 @@ export { initialiseUserProfile }      from './auth/initialiseUserProfile';
 export { getDailyQuizStatus }         from './quiz/getDailyStatus';
 export { createQuizSession }          from './quiz/createSession';
 export { submitQuizSession }          from './quiz/submitSession';
+export { getLearningProgress,
+         saveLearningProgress }       from './learn/progress';
+export { getDueReviews,
+         submitReview }               from './learn/reviews';
 export { processRewardClaim }         from './rewards/processRewardClaim';
 export { archiveWeeklyLeaderboard }   from './leaderboard/archiveWeeklyLeaderboard';
 export {

@@ -9,7 +9,7 @@ import { GROUPS, getBook, booksIn, searchBooks, nextChapter, prevChapter } from 
 import { loadChapter, loadLessonsFor, isBookAvailable } from './bible-source-v2.js';
 import {
   chaptersRead, isRead, readCount, markRead, setLast, getLast,
-  getFontSize, setFontSize, FONT_SIZES, readingSummary
+  getFontSize, setFontSize, FONT_SIZES, readingSummary, startBookJourney
 } from './reading-store-v2.js';
 import { renderMascot } from './mascot.js';
 import { escapeHTML, openSheet, closeSheet, toast } from './shell.js';
@@ -161,6 +161,7 @@ export function renderLearnScreen(container, { navigate, params = {}, setImmersi
     S.view = 'reader'; S.bookId = bookId; S.chapter = chapter;
     const token = ++S.token;
     immersive(true);
+    startBookJourney(bookId);
     setLast(bookId, chapter);
 
     mount(`

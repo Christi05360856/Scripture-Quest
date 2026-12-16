@@ -1,34 +1,56 @@
 /**
- * ScriptureQuest v2 — Revision data layer
+ * ScriptureQuest v2 — Revision / Learn Review data layer
  *
- * The ONLY file the Revision screen talks to for data. It does not replace the quiz engine:
- * it reads the same question bank (src/data/<book>.js), the same chapter text and key lessons
- * (bible-source-v2.js) and the same reading progress (reading-store-v2.js) the rest of the app uses.
- *
- * How revision works
- *  - A "unit" is one key lesson (a few chapters). It becomes reviewable once every chapter in it is read.
- *  - Each unit is reviewed 3 times: Day 1, Day 7, Day 30 (INTERVAL_DAYS), counted from when it was learned.
- *  - A review passes at PASS_PCT or more. Passing moves the unit to the next review; missing it
- *    repeats the same review tomorrow. After the Day 30 review the unit is "mastered".
- *  - "Practice" is free and never changes the schedule.
- *
- * Everything is stored on this device for now (key below). The saved shape is small and plain so it
- * can be synced to the account later without changing the screen.
+ * CONFIRMED PRODUCT RULES:
+ *  - Exactly TWO scheduled reviews per book journey: Day 7 and Day 30.
+ *  - Journey anchor: starting an individual book in Learn (`startedAt`).
+ *  - NO Day 1, NO Day 2, NO 3rd scheduled review.
+ *  - NO next-day rescheduling after a failed review.
+ *  - Day 30 stays anchored to `startedAt` even if Day 7 is missed or failed.
+ *  - Missed/failed Day 30 enters `incomplete_needs_review` (never auto-mastered).
+ *  - Exclusive Learn Review question pool: `SEQUENCE` and `ABSENCE` only.
  */
-import { BOOKS } from './bible/books.js';
-import { chaptersRead, readAtFor } from './reading-store-v2.js';
+import { httpsCallable } from 'firebase/functions';
+import { auth, functions } from './firebase/config.js';
+import { BOOKS, getBook } from './bible/books.js';
+import { chaptersRead, journeyStartFor, syncLearningProgressWithServer } from './reading-store-v2.js';
 import { loadLessonsFor, loadChapter } from './bible-source-v2.js';
+import { FUNCTIONS } from './utils/constants.js';
+import { isDemo } from './demo-v2.js';
 
-export const INTERVAL_DAYS = [1, 7, 30];
+export const INTERVAL_DAYS = [7, 30];
 export const PASS_PCT = 60;
-export const REVIEW_SIZE = 5;       // questions when reviewing a single unit
+export const REVIEW_SIZE = 5;       // questions when reviewing a single unit/book
 export const MIXED_PER_UNIT = 3;    // questions per unit when reviewing several at once
-export const MIXED_MAX_UNITS = 4;   // keeps "Review all due" short enough for one sitting
+export const MIXED_MAX_UNITS = 4;
 export const PRACTICE_SIZE = 8;
+
+export const LEARN_REVIEW_TYPES = new Set(['SEQUENCE', 'ABSENCE']);
 
 const KEY = 'sq_v2_revision';
 const DAY = 86400000;
 const SEEN_CAP = 40;
+
+let _getDueReviewsFn = null;
+let _submitReviewFn = null;
+
+function getDueFn() {
+  if (!_getDueReviewsFn) _getDueReviewsFn = httpsCallable(functions, FUNCTIONS.GET_DUE_REVIEWS);
+  return _getDueReviewsFn;
+}
+
+function getSubmitFn() {
+  if (!_submitReviewFn) _submitReviewFn = httpsCallable(functions, FUNCTIONS.SUBMIT_REVIEW);
+  return _submitReviewFn;
+}
+
+function canUseServer() {
+  try {
+    return Boolean(!isDemo() && auth?.currentUser?.uid);
+  } catch (_) {
+    return false;
+  }
+}
 
 /* ---------------------------------------------------------------- question bank (lazy, per book) */
 let bankFiles = {};
@@ -59,114 +81,212 @@ async function loadBank(bookId) {
     bankCache.set(bookId, bank);
     return bank;
   } catch (_) {
-    return {}; // offline or a failed chunk: not cached, so the next try can succeed
+    return {};
   }
 }
 
 /**
- * Questions that are safe to revise from. "Exact wording" questions are left out: the bank words them
- * from a modern translation, while the verse shown after an answer is the KJV, so they could disagree.
+ * Exclusive Learn Review pool: approved SEQUENCE and ABSENCE questions only.
+ * Never admits EXACT_WORDING or Daily Quiz types.
  */
-function usableQuestions(bank, lessonId) {
+export function usableQuestions(bank, lessonId) {
   const list = bank?.[lessonId]?.questions;
   if (!Array.isArray(list)) return [];
   return list.filter((q) => q
-    && q.questionType !== 'EXACT_WORDING'
+    && LEARN_REVIEW_TYPES.has(q.questionType)
     && Array.isArray(q.options) && q.options.length >= 2
     && Number.isInteger(q.correctAnswer) && q.correctAnswer >= 0 && q.correctAnswer < q.options.length);
 }
 
-/* ---------------------------------------------------------------- saved schedule */
-function loadStore() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (raw && typeof raw === 'object' && raw.units && typeof raw.units === 'object') return { units: raw.units };
-  } catch (_) { /* corrupt value: start fresh */ }
-  return { units: {} };
-}
-
-function saveStore(store) {
-  try { localStorage.setItem(KEY, JSON.stringify({ v: 1, ...store })); } catch (_) { /* storage unavailable */ }
-  try { window.dispatchEvent(new CustomEvent('sq:revision-changed')); } catch (_) { /* no window in tests */ }
-}
-
-/* ---------------------------------------------------------------- units */
-/** Every lesson whose chapters are all read, with when the last of them was finished. */
-async function collectUnits() {
+function allBookQuestions(bank) {
   const out = [];
-  for (const book of BOOKS) {
-    const read = chaptersRead(book.id);
-    if (!read.length) continue;
-    const readSet = new Set(read);
-    const lessons = new Map();
-    for (const ch of read) {
-      for (const l of await loadLessonsFor(book.id, ch)) lessons.set(l.id, l);
-    }
-    for (const l of lessons.values()) {
-      let complete = true;
-      let learnedAt = 0;
-      for (let c = l.from; c <= l.to; c += 1) {
-        if (!readSet.has(c)) { complete = false; break; }
-        learnedAt = Math.max(learnedAt, readAtFor(book.id, c));
-      }
-      if (complete) out.push({ lesson: l, book, learnedAt });
+  for (const [lessonId, lessonObj] of Object.entries(bank || {})) {
+    const qs = usableQuestions(bank, lessonId);
+    for (const q of qs) {
+      out.push({ ...q, _lessonId: lessonId, _ref: q.verseReference || lessonObj?.passageRef || '' });
     }
   }
   return out;
 }
 
-const labelFor = (stage) => (stage >= INTERVAL_DAYS.length ? 'Mastered' : `Day ${INTERVAL_DAYS[stage]} review`);
+/* ---------------------------------------------------------------- saved schedule (local mirror) */
+function loadStore() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (raw && typeof raw === 'object' && raw.journeys && typeof raw.journeys === 'object') {
+      return { journeys: raw.journeys };
+    }
+  } catch (_) { /* corrupt value: start fresh */ }
+  return { journeys: {} };
+}
 
-function describe({ lesson, book, learnedAt }, rec, questionCount, now) {
-  const stage = Math.min(rec?.stage ?? 0, INTERVAL_DAYS.length);
-  const mastered = stage >= INTERVAL_DAYS.length;
-  const dueAt = mastered ? null : (rec?.dueAt ?? learnedAt + INTERVAL_DAYS[0] * DAY);
+function saveStore(store) {
+  try { localStorage.setItem(KEY, JSON.stringify({ v: 2, ...store })); } catch (_) { /* storage unavailable */ }
+  try { window.dispatchEvent(new CustomEvent('sq:revision-changed')); } catch (_) { /* no window in tests */ }
+}
+
+export function evaluateJourneySchedule(bookId, startedAt, rec = {}, now = Date.now()) {
+  const day7DueAt = startedAt + INTERVAL_DAYS[0] * DAY;
+  const day30DueAt = startedAt + INTERVAL_DAYS[1] * DAY;
+  const day7 = rec?.day7 || null;
+  const day30 = rec?.day30 || null;
+
+  let day7Status;
+  if (day7?.status === 'passed') day7Status = 'passed';
+  else if (day7?.status === 'failed') day7Status = 'failed';
+  else if (now >= day30DueAt) day7Status = 'missed';
+  else if (now >= day7DueAt) day7Status = 'due';
+  else day7Status = 'upcoming';
+
+  let day30Status;
+  if (day30?.status === 'passed') day30Status = 'passed';
+  else if (day30?.status === 'failed') day30Status = 'failed';
+  else if (now >= day30DueAt) day30Status = 'due';
+  else day30Status = 'upcoming';
+
+  let dueCheckpoint = null;
+  if (day30Status === 'due') dueCheckpoint = 'day30';
+  else if (day7Status === 'due') dueCheckpoint = 'day7';
+
+  let status;
+  let nextDueAt = null;
+  let label;
+
+  if (day30Status === 'passed') {
+    status = 'mastered';
+    label = 'Completed';
+  } else if (day30Status === 'failed') {
+    status = 'incomplete';
+    label = 'Incomplete · Needs Review';
+  } else if (dueCheckpoint === 'day30') {
+    status = 'due';
+    label = 'Day 30 review';
+    nextDueAt = day30DueAt;
+  } else if (dueCheckpoint === 'day7') {
+    status = 'due';
+    label = 'Day 7 review';
+    nextDueAt = day7DueAt;
+  } else if (day7Status === 'failed') {
+    status = 'incomplete';
+    label = 'Day 7 incomplete · Day 30 ahead';
+    nextDueAt = day30DueAt;
+  } else if (day7Status === 'upcoming') {
+    status = 'upcoming';
+    label = 'Day 7 review';
+    nextDueAt = day7DueAt;
+  } else {
+    status = 'upcoming';
+    label = 'Day 30 review';
+    nextDueAt = day30DueAt;
+  }
+
   return {
-    id: lesson.id,
+    bookId,
+    startedAt,
+    day7DueAt,
+    day30DueAt,
+    day7Status,
+    day30Status,
+    dueCheckpoint,
+    status,
+    dueAt: nextDueAt,
+    label,
+    day7,
+    day30
+  };
+}
+
+function describeJourney(book, startedAt, rec, questionCount, now) {
+  const evald = evaluateJourneySchedule(book.id, startedAt, rec, now);
+  const lastAt = Math.max(rec?.day7?.submittedAtMs || 0, rec?.day30?.submittedAtMs || 0);
+  const lastPct = rec?.day30?.pct ?? rec?.day7?.pct ?? null;
+
+  return {
+    id: book.id,
     bookId: book.id,
     bookName: book.name,
-    ref: lesson.ref,
-    title: lesson.title,
-    from: lesson.from,
-    stage,
-    label: labelFor(stage),
-    dueAt,
-    lastAt: rec?.lastAt || 0,
-    lastPct: Number.isFinite(rec?.lastPct) ? rec.lastPct : null,
+    ref: book.name,
+    title: `Started ${new Date(startedAt).toLocaleDateString()}`,
+    from: 1,
+    startedAt,
+    day7DueAt: evald.day7DueAt,
+    day30DueAt: evald.day30DueAt,
+    day7Status: evald.day7Status,
+    day30Status: evald.day30Status,
+    checkpoint: evald.dueCheckpoint,
+    label: evald.label,
+    dueAt: evald.dueAt,
+    lastAt,
+    lastPct,
     questionCount,
     minutes: Math.max(1, Math.round(Math.min(questionCount, REVIEW_SIZE) * 0.5)),
-    status: mastered ? 'mastered' : (dueAt <= now ? 'due' : 'upcoming')
+    status: evald.status
   };
 }
 
 /**
- * Everything the Revision home needs.
- * { hasReading, due[], upcoming[], mastered[], practice[], nextDueAt }
+ * Everything the Revision home needs:
+ * { hasReading, due[], upcoming[], incomplete[], mastered[], practice[], nextDueAt }
  */
 export async function getOverview({ now = Date.now() } = {}) {
-  const store = loadStore();
-  const units = await collectUnits();
-  const banks = new Map();
-  const described = [];
+  if (canUseServer()) {
+    try {
+      await syncLearningProgressWithServer();
+      const serverRes = await getDueFn()({});
+      const sData = serverRes?.data;
+      if (sData) {
+        const store = loadStore();
+        const mergeList = (arr = []) => {
+          for (const j of arr) {
+            store.journeys[j.bookId] = {
+              ...(store.journeys[j.bookId] || {}),
+              startedAt: j.startedAtMs,
+              day7: j.day7 || null,
+              day30: j.day30 || null
+            };
+          }
+        };
+        mergeList(sData.due);
+        mergeList(sData.upcoming);
+        mergeList(sData.incomplete);
+        mergeList(sData.completed);
+        saveStore(store);
+      }
+    } catch (_) { /* fall back cleanly to local mirror */ }
+  }
 
-  for (const u of units) {
-    if (!banks.has(u.book.id)) banks.set(u.book.id, await loadBank(u.book.id));
-    const count = usableQuestions(banks.get(u.book.id), u.lesson.id).length;
-    if (count < 2) continue; // nothing to ask: keep it out of the list rather than show a broken card
-    described.push(describe(u, store.units[u.lesson.id], count, now));
+  const store = loadStore();
+  const described = [];
+  let hasAnyStarted = false;
+
+  for (const book of BOOKS) {
+    const startedAt = journeyStartFor(book.id) || store.journeys[book.id]?.startedAt || 0;
+    const readChapters = chaptersRead(book.id);
+    if (!startedAt && !readChapters.length) continue;
+
+    hasAnyStarted = true;
+    const effectiveStart = startedAt || now;
+    const bank = await loadBank(book.id);
+    const qs = allBookQuestions(bank);
+    if (qs.length < 2) continue;
+
+    described.push(describeJourney(book, effectiveStart, store.journeys[book.id], qs.length, now));
   }
 
   const due = described.filter((u) => u.status === 'due').sort((a, b) => a.dueAt - b.dueAt);
   const upcoming = described.filter((u) => u.status === 'upcoming').sort((a, b) => a.dueAt - b.dueAt);
+  const incomplete = described.filter((u) => u.status === 'incomplete').sort((a, b) => b.lastAt - a.lastAt);
   const mastered = described.filter((u) => u.status === 'mastered').sort((a, b) => b.lastAt - a.lastAt);
 
-  const byBook = new Map();
-  for (const u of described) byBook.set(u.bookId, (byBook.get(u.bookId) || 0) + 1);
-  const practice = BOOKS.filter((b) => byBook.has(b.id)).map((b) => ({ bookId: b.id, name: b.name, units: byBook.get(b.id) }));
+  const practice = described.map((u) => ({ bookId: u.bookId, name: u.bookName, units: u.questionCount }));
 
   return {
-    hasReading: units.length > 0,
-    due, upcoming, mastered, practice,
+    hasReading: hasAnyStarted,
+    due,
+    upcoming,
+    incomplete,
+    mastered,
+    practice,
     nextDueAt: upcoming.length ? upcoming[0].dueAt : null
   };
 }
@@ -181,10 +301,6 @@ const shuffle = (arr) => {
   return a;
 };
 
-/**
- * The bank puts the correct answer in position B for about half of its questions, so options are
- * shuffled here. Questions that point at other options ("all of the above") keep their order.
- */
 function shuffledOptions(q) {
   const order = q.options.map((_, i) => i);
   const orderMatters = q.options.some((o) => /\b(above|both of|all of|none of)\b/i.test(o));
@@ -192,7 +308,6 @@ function shuffledOptions(q) {
   return { options: idx.map((i) => q.options[i]), answer: idx.indexOf(q.correctAnswer) };
 }
 
-/** Prefers questions not asked recently, and a spread of question types. */
 function pickQuestions(pool, n, seen) {
   const seenSet = new Set(seen || []);
   const fresh = shuffle(pool.filter((q) => !seenSet.has(q.id)));
@@ -211,65 +326,76 @@ function pickQuestions(pool, n, seen) {
   return picked;
 }
 
-function toItem(q, unit, bookId) {
+function toItem(q, unit) {
   const { options, answer } = shuffledOptions(q);
   return {
     key: q.id,
     lessonId: unit.id,
-    bookId,
+    bookId: unit.bookId,
     question: q.question,
     options,
     answer,
-    ref: q.verseReference || unit.ref,
+    ref: q._ref || unit.ref,
     type: q.questionType || '',
     difficulty: q.difficultyLevel || ''
   };
 }
 
 /**
- * Builds a session. { mode: 'due', unitIds } for scheduled reviews (one unit = 5 questions,
- * several = 3 each, at most 4 units) or { mode: 'practice', bookId } for free practice in one book.
- * Resolves to null when there is nothing to ask.
+ * Builds a review or unscheduled practice session.
+ * Opening a session never advances or mutates schedule state.
  */
 export async function buildSession({ mode = 'due', unitIds = [], bookId = null, now = Date.now() } = {}) {
   const overview = await getOverview({ now });
-  const everything = [...overview.due, ...overview.upcoming, ...overview.mastered];
+  const everything = [...overview.due, ...overview.incomplete, ...overview.upcoming, ...overview.mastered];
   const store = loadStore();
 
   let chosen;
   let perUnit;
-  let total;
   if (mode === 'practice') {
-    chosen = shuffle(everything.filter((u) => u.bookId === bookId));
-    perUnit = 2;
-    total = PRACTICE_SIZE;
+    const target = everything.find((u) => u.bookId === bookId) || (bookId && getBook(bookId) ? {
+      id: bookId,
+      bookId,
+      bookName: getBook(bookId).name,
+      ref: getBook(bookId).name,
+      title: 'Practice',
+      label: 'Practice',
+      checkpoint: null
+    } : null);
+    chosen = target ? [target] : [];
+    perUnit = PRACTICE_SIZE;
   } else {
     const wanted = unitIds.length ? unitIds : overview.due.map((u) => u.id);
     chosen = wanted.map((id) => everything.find((u) => u.id === id)).filter(Boolean).slice(0, MIXED_MAX_UNITS);
     perUnit = chosen.length === 1 ? REVIEW_SIZE : MIXED_PER_UNIT;
-    total = Infinity;
   }
   if (!chosen.length) return null;
 
   const items = [];
   const units = {};
   for (const u of chosen) {
-    if (items.length >= total) break;
     const bank = await loadBank(u.bookId);
-    const lesson = (await loadLessonsFor(u.bookId, u.from)).find((l) => l.id === u.id) || null;
-    const picked = pickQuestions(usableQuestions(bank, u.id), Math.min(perUnit, total - items.length), store.units[u.id]?.seen);
+    const pool = allBookQuestions(bank);
+    const picked = pickQuestions(pool, perUnit, store.journeys[u.bookId]?.seen);
     if (!picked.length) continue;
+
+    const lessons = await loadLessonsFor(u.bookId, 1).catch(() => []);
     units[u.id] = {
-      id: u.id, bookId: u.bookId, bookName: u.bookName, ref: u.ref, title: u.title,
-      stage: u.stage, label: u.label,
-      takeaways: lesson?.takeaways || [],
-      keyVerse: lesson?.keyVerse || null
+      id: u.id,
+      bookId: u.bookId,
+      bookName: u.bookName,
+      ref: u.ref,
+      title: u.title,
+      startedAt: u.startedAt,
+      checkpoint: u.checkpoint,
+      label: u.label,
+      takeaways: lessons?.[0]?.takeaways || [],
+      keyVerse: lessons?.[0]?.keyVerse || null
     };
-    for (const q of picked) items.push(toItem(q, u, u.bookId));
+    for (const q of picked) items.push(toItem(q, u));
   }
   if (!items.length) return null;
 
-  // Spread units through the session instead of asking one lesson's questions back to back.
   const mixed = mode === 'due' && chosen.length > 1 ? shuffle(items) : items;
   return {
     mode,
@@ -278,7 +404,7 @@ export async function buildSession({ mode = 'due', unitIds = [], bookId = null, 
     units,
     title: mode === 'practice'
       ? `${chosen[0].bookName} practice`
-      : (Object.keys(units).length === 1 ? Object.values(units)[0].ref : 'Today’s review'),
+      : (Object.keys(units).length === 1 ? Object.values(units)[0].bookName : 'Today’s review'),
     remainingDue: mode === 'due' ? Math.max(0, overview.due.length - Object.keys(units).length) : 0
   };
 }
@@ -288,7 +414,6 @@ const CROSS_CHAPTER = /\d+:\d+\s*[–-]\s*\d+:\d+/;
 const VERSE_TAIL = /(\d+):(\d+)(?:\s*[–-]\s*(\d+))?\s*$/;
 const MAX_VERSES = 4;
 
-/** KJV text for a reference like "Mark 1:12" or "Mark 1:6-8"; null for longer or cross-chapter passages. */
 export async function getVerse(bookId, ref) {
   const text = String(ref || '');
   if (CROSS_CHAPTER.test(text)) return null;
@@ -307,54 +432,107 @@ export async function getVerse(bookId, ref) {
 
 /* ---------------------------------------------------------------- results */
 /**
- * Scores a finished session. `answers` maps item index -> chosen option index.
- * Scheduled reviews update each unit's schedule; practice never does.
+ * Scores a finished session.
+ *  - Only a valid submitted `due` review updates Day 7 or Day 30.
+ *  - Never creates Day 1/2, never adds a 3rd scheduled review, and never reschedules next-day.
+ *  - Day 30 failed => incomplete_needs_review (never auto-mastered).
+ *  - Practice never mutates schedule.
  */
-export function recordResult(session, answers, { now = Date.now() } = {}) {
+export async function recordResult(session, answers, { now = Date.now() } = {}) {
   const perUnit = {};
   session.items.forEach((item, i) => {
-    const u = perUnit[item.lessonId] || (perUnit[item.lessonId] = { correct: 0, total: 0, keys: [] });
+    const u = perUnit[item.lessonId] || (perUnit[item.lessonId] = {
+      correct: 0,
+      total: 0,
+      keys: [],
+      answers: {}
+    });
+    u.answers[String(u.total)] = answers[i];
     u.total += 1;
     u.keys.push(item.key);
     if (answers[i] === item.answer) u.correct += 1;
   });
 
   const store = loadStore();
-  const results = Object.entries(perUnit).map(([id, s]) => {
+  const results = [];
+
+  for (const [id, s] of Object.entries(perUnit)) {
     const unit = session.units[id];
     const pct = Math.round((s.correct / s.total) * 100);
     const passed = pct >= PASS_PCT;
-    let nextStage = unit.stage;
+    const checkpoint = unit.checkpoint;
+
+    let mastered = false;
+    let incompleteNeedsReview = false;
+    let nextLabel = null;
     let nextDueAt = null;
 
-    if (session.mode === 'due') {
-      const prev = store.units[id] || {};
-      nextStage = passed ? unit.stage + 1 : unit.stage;
-      nextDueAt = nextStage >= INTERVAL_DAYS.length
-        ? null
-        : now + (passed ? INTERVAL_DAYS[nextStage] : 1) * DAY;
-      store.units[id] = {
-        stage: nextStage,
-        dueAt: nextDueAt,
-        lastAt: now,
-        lastPct: pct,
+    if (session.mode === 'due' && (checkpoint === 'day7' || checkpoint === 'day30')) {
+      const prev = store.journeys[id] || { startedAt: unit.startedAt || now };
+      const rec = {
+        status: passed ? 'passed' : 'failed',
+        score: s.correct,
+        totalQuestions: s.total,
+        pct,
+        submittedAtMs: now
+      };
+      const updated = {
+        ...prev,
+        startedAt: prev.startedAt || unit.startedAt || now,
+        [checkpoint]: rec,
         seen: [...(prev.seen || []), ...s.keys].slice(-SEEN_CAP)
       };
+      store.journeys[id] = updated;
+
+      const evald = evaluateJourneySchedule(id, updated.startedAt, updated, now);
+      mastered = evald.status === 'mastered';
+      incompleteNeedsReview = evald.status === 'incomplete';
+      nextDueAt = evald.dueAt;
+      nextLabel = evald.label;
+
+      if (canUseServer()) {
+        try {
+          await getSubmitFn()({
+            bookId: unit.bookId,
+            checkpoint,
+            questionIds: s.keys,
+            answers: s.answers,
+            mode: 'due'
+          });
+        } catch (err) {
+          console.warn('[Review] Server submitReview failed:', err?.message || err);
+        }
+      }
     }
-    return {
-      id, title: unit.title, ref: unit.ref, bookId: unit.bookId,
-      correct: s.correct, total: s.total, pct, passed,
-      mastered: session.mode === 'due' && nextStage >= INTERVAL_DAYS.length,
-      nextLabel: session.mode === 'due' ? labelFor(nextStage) : null,
+
+    results.push({
+      id,
+      title: unit.bookName,
+      ref: unit.ref,
+      bookId: unit.bookId,
+      checkpoint,
+      correct: s.correct,
+      total: s.total,
+      pct,
+      passed,
+      mastered,
+      incompleteNeedsReview,
+      nextLabel,
       nextDueAt,
       takeaways: unit.takeaways,
       keyVerse: unit.keyVerse
-    };
-  });
+    });
+  }
 
   if (session.mode === 'due') saveStore(store);
 
   const correct = results.reduce((n, r) => n + r.correct, 0);
   const total = results.reduce((n, r) => n + r.total, 0);
-  return { mode: session.mode, correct, total, pct: total ? Math.round((correct / total) * 100) : 0, results };
+  return {
+    mode: session.mode,
+    correct,
+    total,
+    pct: total ? Math.round((correct / total) * 100) : 0,
+    results
+  };
 }

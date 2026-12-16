@@ -52,6 +52,10 @@ export const FUNCTIONS = {
   DAILY_QUIZ_STATUS:          'getDailyQuizStatus',
   CREATE_SESSION:             'createQuizSession',
   SUBMIT_SESSION:             'submitQuizSession',
+  GET_LEARNING_PROGRESS:      'getLearningProgress',
+  SAVE_LEARNING_PROGRESS:     'saveLearningProgress',
+  GET_DUE_REVIEWS:            'getDueReviews',
+  SUBMIT_REVIEW:              'submitReview',
   CLAIM_REWARD:               'processRewardClaim',
   ARCHIVE_WEEK:               'archiveWeeklyLeaderboard',
   // ── New functions ──

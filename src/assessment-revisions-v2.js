@@ -105,7 +105,7 @@ export function renderAssessmentAndRevisions(container, { book = '', onBack, nav
 
   function heroHtml(o) {
     const dueCount = o.due.length;
-    const hasAny = o.due.length + o.upcoming.length + o.mastered.length > 0;
+    const hasAny = o.due.length + (o.incomplete?.length || 0) + o.upcoming.length + o.mastered.length > 0;
 
     if (dueCount) {
       const batch = o.due.slice(0, MIXED_MAX_UNITS);
@@ -140,8 +140,8 @@ export function renderAssessmentAndRevisions(container, { book = '', onBack, nav
       return `
         <section class="sq-rv-empty sq-reveal">
           ${renderMascot({ size: 104, mood: 'sleepy' })}
-          <h2>No questions for these lessons yet</h2>
-          <p>We’re still adding review questions for the lessons you’ve read. Keep reading — new lessons will appear here.</p>
+          <h2>No review questions for these books yet</h2>
+          <p>Keep reading — your Day 7 and Day 30 reviews will appear here once scheduled.</p>
           <button type="button" class="sq-btn-primary" id="sq-rv-open-learn">Keep reading</button>
         </section>`;
     }
@@ -149,7 +149,7 @@ export function renderAssessmentAndRevisions(container, { book = '', onBack, nav
       <section class="sq-rv-empty sq-reveal">
         ${renderMascot({ size: 104, mood: 'sleepy' })}
         <h2>Nothing to review yet</h2>
-        <p>Finish every chapter of a lesson in Learn, and it will be waiting here, ready to review the next day.</p>
+        <p>Start reading a book in Learn, and its Day 7 and Day 30 reviews will be scheduled here.</p>
         <button type="button" class="sq-btn-primary" id="sq-rv-open-learn">Open Learn</button>
       </section>`;
   }
@@ -157,6 +157,7 @@ export function renderAssessmentAndRevisions(container, { book = '', onBack, nav
   function paintHub() {
     const o = S.overview;
     const practice = [...o.practice].sort((a, b) => (b.name === book) - (a.name === book));
+    const incomplete = o.incomplete || [];
 
     const dueList = o.due.length ? `
       <section class="sq-rv-section sq-reveal" style="--i:1">
@@ -172,6 +173,16 @@ export function renderAssessmentAndRevisions(container, { book = '', onBack, nav
               </span>
               <span class="sq-rv-chev" aria-hidden="true">${ICON.chev}</span>
             </button></li>`).join('')}
+        </ul>
+      </section>` : '';
+
+    const incompleteBlock = incomplete.length ? `
+      <section class="sq-rv-section sq-reveal" style="--i:2">
+        <h2>Incomplete · Needs Review <small>${incomplete.length}</small></h2>
+        <p class="sq-rv-hint">Missed or unpassed checkpoints stay marked incomplete. Use Practice below to strengthen what you read.</p>
+        <ul class="sq-rv-rows">
+          ${incomplete.map((u) => `
+            <li><span><strong>${escapeHTML(u.ref)}</strong><small>${escapeHTML(u.label)}</small></span><em>${u.dueAt ? fmtIn(u.dueAt) : 'Practice'}</em></li>`).join('')}
         </ul>
       </section>` : '';
 
@@ -210,7 +221,7 @@ export function renderAssessmentAndRevisions(container, { book = '', onBack, nav
         <div><h1>Revision</h1><p>Keep what you’ve read fresh</p></div>
       </header>
       ${heroHtml(o)}
-      ${dueList}${practiceBlock}${upcomingBlock}${masteredBlock}`, 'hub');
+      ${dueList}${incompleteBlock}${practiceBlock}${upcomingBlock}${masteredBlock}`, 'hub');
 
     const $ = (s) => container.querySelector(s);
     $('#sq-rv-hub-back-btn')?.addEventListener('click', onBack);
@@ -429,9 +440,9 @@ export function renderAssessmentAndRevisions(container, { book = '', onBack, nav
   }
 
   /* ============================================================ RESULT */
-  function finish() {
+  async function finish() {
     try {
-      S.result = recordResult(S.session, S.answers);
+      S.result = await recordResult(S.session, S.answers);
     } catch (_) {
       showError('We couldn’t save your result. Please try again.', { retry: showHub });
       return;
@@ -444,9 +455,9 @@ export function renderAssessmentAndRevisions(container, { book = '', onBack, nav
     const missed = r.correct < r.total;
     let next = '';
     if (mode === 'due') {
-      if (r.mastered) next = '<p class="sq-rv-res-next is-good">Mastered. This lesson is now part of you.</p>';
-      else if (r.passed) next = `<p class="sq-rv-res-next is-good">Next: ${escapeHTML(r.nextLabel)} ${fmtIn(r.nextDueAt)}</p>`;
-      else next = `<p class="sq-rv-res-next">We’ll bring this back ${fmtIn(r.nextDueAt)}. A short reread helps.</p>`;
+      if (r.mastered) next = '<p class="sq-rv-res-next is-good">Completed! Both Day 7 and Day 30 milestones passed.</p>';
+      else if (r.incompleteNeedsReview) next = `<p class="sq-rv-res-next">Incomplete / Needs Review.${r.nextDueAt ? ` Your Day 30 checkpoint stays scheduled ${fmtIn(r.nextDueAt)}.` : ' You can use unscheduled Practice any time.'}</p>`;
+      else if (r.passed && r.nextDueAt) next = `<p class="sq-rv-res-next is-good">Next: ${escapeHTML(r.nextLabel)} ${fmtIn(r.nextDueAt)}</p>`;
     }
     const takeaways = (r.takeaways || []).slice(0, 3);
     const look = missed ? `
