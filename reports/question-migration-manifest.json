@@ -1,0 +1,17 @@
+{
+  "generatedAt": "2026-12-16T23:08:03.047Z",
+  "mode": "dry-run",
+  "totalAudited": 2681,
+  "approvedCount": 2300,
+  "writtenCount": 0,
+  "batchesCommitted": 0,
+  "byUsage": {
+    "daily_quiz": 1537,
+    "learn_review": 763
+  },
+  "skippedCounts": {
+    "excluded": 379,
+    "reviewNeeded": 2,
+    "rejected": 0
+  }
+}

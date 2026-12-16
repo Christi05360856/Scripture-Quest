@@ -5,7 +5,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "audit:questions": "node scripts/audit-questions-kjv.mjs",
+    "migrate:questions:dry": "node scripts/migrate-questions.mjs --dry-run"
   },
   "dependencies": {
     "@dicebear/avataaars": "9.4.3",

@@ -1,0 +1,729 @@
+{
+  "generatedAt": "2026-12-16T23:07:37.518Z",
+  "summary": {
+    "booksScanned": 66,
+    "totalQuestions": 2681,
+    "approvedCount": 2300,
+    "excludedCount": 379,
+    "reviewNeededCount": 2,
+    "rejectedCount": 0,
+    "duplicateIds": 0,
+    "duplicateContent": 0,
+    "malformedOptions": 0,
+    "invalidAnswerIndex": 0,
+    "invalidDifficulty": 0,
+    "unclassifiedType": 0,
+    "kjvReferenceFailures": 2,
+    "modernTranslationMarkers": 0,
+    "byQuestionType": {
+      "HOW_MANY": 184,
+      "WHAT": 891,
+      "WHEN": 16,
+      "WHO": 244,
+      "SEQUENCE": 381,
+      "ABSENCE": 383,
+      "EXACT_WORDING": 379,
+      "WHERE": 110,
+      "WHY": 92,
+      "HOW": 1
+    },
+    "byDifficulty": {
+      "HARD": 766,
+      "VERY_HARD": 1149,
+      "EXPERT": 766
+    },
+    "byPool": {
+      "daily_quiz:approved": 1537,
+      "learn_review:approved": 763,
+      "excluded_exact_wording:excluded": 379,
+      "daily_quiz:review_needed": 1,
+      "learn_review:review_needed": 1
+    },
+    "byBook": {
+      "genesis": {
+        "bookId": "genesis",
+        "bookName": "Genesis",
+        "sourcePath": "src/data/genesis.js",
+        "total": 140,
+        "approved": 123,
+        "excluded": 17,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "exodus": {
+        "bookId": "exodus",
+        "bookName": "Exodus",
+        "sourcePath": "src/data/exodus.js",
+        "total": 70,
+        "approved": 60,
+        "excluded": 10,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "leviticus": {
+        "bookId": "leviticus",
+        "bookName": "Leviticus",
+        "sourcePath": "src/data/leviticus.js",
+        "total": 56,
+        "approved": 48,
+        "excluded": 8,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "numbers": {
+        "bookId": "numbers",
+        "bookName": "Numbers",
+        "sourcePath": "src/data/numbers.js",
+        "total": 56,
+        "approved": 48,
+        "excluded": 8,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "deuteronomy": {
+        "bookId": "deuteronomy",
+        "bookName": "Deuteronomy",
+        "sourcePath": "src/data/deuteronomy.js",
+        "total": 49,
+        "approved": 42,
+        "excluded": 7,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "joshua": {
+        "bookId": "joshua",
+        "bookName": "Joshua",
+        "sourcePath": "src/data/joshua.js",
+        "total": 70,
+        "approved": 60,
+        "excluded": 10,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "judges": {
+        "bookId": "judges",
+        "bookName": "Judges",
+        "sourcePath": "src/data/judges.js",
+        "total": 70,
+        "approved": 60,
+        "excluded": 10,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "ruth": {
+        "bookId": "ruth",
+        "bookName": "Ruth",
+        "sourcePath": "src/data/ruth.js",
+        "total": 35,
+        "approved": 29,
+        "excluded": 5,
+        "reviewNeeded": 1,
+        "rejected": 0
+      },
+      "1-samuel": {
+        "bookId": "1-samuel",
+        "bookName": "1 Samuel",
+        "sourcePath": "src/data/samuel1.js",
+        "total": 140,
+        "approved": 120,
+        "excluded": 20,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "2-samuel": {
+        "bookId": "2-samuel",
+        "bookName": "2 Samuel",
+        "sourcePath": "src/data/samuel2.js",
+        "total": 140,
+        "approved": 120,
+        "excluded": 20,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "1-kings": {
+        "bookId": "1-kings",
+        "bookName": "1 Kings",
+        "sourcePath": "src/data/kings1.js",
+        "total": 70,
+        "approved": 60,
+        "excluded": 10,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "2-kings": {
+        "bookId": "2-kings",
+        "bookName": "2 Kings",
+        "sourcePath": "src/data/kings2.js",
+        "total": 35,
+        "approved": 30,
+        "excluded": 5,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "1-chronicles": {
+        "bookId": "1-chronicles",
+        "bookName": "1 Chronicles",
+        "sourcePath": "src/data/chronicles1.js",
+        "total": 56,
+        "approved": 48,
+        "excluded": 8,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "2-chronicles": {
+        "bookId": "2-chronicles",
+        "bookName": "2 Chronicles",
+        "sourcePath": "src/data/chronicles2.js",
+        "total": 70,
+        "approved": 60,
+        "excluded": 10,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "ezra": {
+        "bookId": "ezra",
+        "bookName": "Ezra",
+        "sourcePath": "src/data/ezra.js",
+        "total": 21,
+        "approved": 18,
+        "excluded": 3,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "nehemiah": {
+        "bookId": "nehemiah",
+        "bookName": "Nehemiah",
+        "sourcePath": "src/data/nehemiah.js",
+        "total": 14,
+        "approved": 12,
+        "excluded": 2,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "esther": {
+        "bookId": "esther",
+        "bookName": "Esther",
+        "sourcePath": "src/data/esther.js",
+        "total": 21,
+        "approved": 18,
+        "excluded": 3,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "job": {
+        "bookId": "job",
+        "bookName": "Job",
+        "sourcePath": "src/data/job.js",
+        "total": 28,
+        "approved": 24,
+        "excluded": 4,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "psalms": {
+        "bookId": "psalms",
+        "bookName": "Psalms",
+        "sourcePath": "src/data/psalms.js",
+        "total": 84,
+        "approved": 72,
+        "excluded": 12,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "proverbs": {
+        "bookId": "proverbs",
+        "bookName": "Proverbs",
+        "sourcePath": "src/data/proverbs.js",
+        "total": 49,
+        "approved": 42,
+        "excluded": 7,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "ecclesiastes": {
+        "bookId": "ecclesiastes",
+        "bookName": "Ecclesiastes",
+        "sourcePath": "src/data/ecclesiastes.js",
+        "total": 21,
+        "approved": 18,
+        "excluded": 3,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "song-of-solomon": {
+        "bookId": "song-of-solomon",
+        "bookName": "Song of Solomon",
+        "sourcePath": "src/data/songofsongs.js",
+        "total": 14,
+        "approved": 12,
+        "excluded": 2,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "isaiah": {
+        "bookId": "isaiah",
+        "bookName": "Isaiah",
+        "sourcePath": "src/data/isaiah.js",
+        "total": 91,
+        "approved": 78,
+        "excluded": 13,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "jeremiah": {
+        "bookId": "jeremiah",
+        "bookName": "Jeremiah",
+        "sourcePath": "src/data/jeremiah.js",
+        "total": 91,
+        "approved": 78,
+        "excluded": 13,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "lamentations": {
+        "bookId": "lamentations",
+        "bookName": "Lamentations",
+        "sourcePath": "src/data/lamentations.js",
+        "total": 21,
+        "approved": 18,
+        "excluded": 3,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "ezekiel": {
+        "bookId": "ezekiel",
+        "bookName": "Ezekiel",
+        "sourcePath": "src/data/ezekiel.js",
+        "total": 77,
+        "approved": 67,
+        "excluded": 10,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "daniel": {
+        "bookId": "daniel",
+        "bookName": "Daniel",
+        "sourcePath": "src/data/daniel.js",
+        "total": 56,
+        "approved": 48,
+        "excluded": 8,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "hosea": {
+        "bookId": "hosea",
+        "bookName": "Hosea",
+        "sourcePath": "src/data/hosea.js",
+        "total": 35,
+        "approved": 30,
+        "excluded": 5,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "joel": {
+        "bookId": "joel",
+        "bookName": "Joel",
+        "sourcePath": "src/data/joel.js",
+        "total": 21,
+        "approved": 18,
+        "excluded": 3,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "amos": {
+        "bookId": "amos",
+        "bookName": "Amos",
+        "sourcePath": "src/data/amos.js",
+        "total": 28,
+        "approved": 24,
+        "excluded": 4,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "obadiah": {
+        "bookId": "obadiah",
+        "bookName": "Obadiah",
+        "sourcePath": "src/data/obadiah.js",
+        "total": 7,
+        "approved": 6,
+        "excluded": 1,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "jonah": {
+        "bookId": "jonah",
+        "bookName": "Jonah",
+        "sourcePath": "src/data/jonah.js",
+        "total": 21,
+        "approved": 18,
+        "excluded": 3,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "micah": {
+        "bookId": "micah",
+        "bookName": "Micah",
+        "sourcePath": "src/data/micah.js",
+        "total": 21,
+        "approved": 18,
+        "excluded": 3,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "nahum": {
+        "bookId": "nahum",
+        "bookName": "Nahum",
+        "sourcePath": "src/data/nahum.js",
+        "total": 14,
+        "approved": 12,
+        "excluded": 2,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "habakkuk": {
+        "bookId": "habakkuk",
+        "bookName": "Habakkuk",
+        "sourcePath": "src/data/habakkuk.js",
+        "total": 21,
+        "approved": 18,
+        "excluded": 3,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "zephaniah": {
+        "bookId": "zephaniah",
+        "bookName": "Zephaniah",
+        "sourcePath": "src/data/zephaniah.js",
+        "total": 21,
+        "approved": 18,
+        "excluded": 3,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "haggai": {
+        "bookId": "haggai",
+        "bookName": "Haggai",
+        "sourcePath": "src/data/haggai.js",
+        "total": 14,
+        "approved": 12,
+        "excluded": 2,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "zechariah": {
+        "bookId": "zechariah",
+        "bookName": "Zechariah",
+        "sourcePath": "src/data/zechariah.js",
+        "total": 21,
+        "approved": 18,
+        "excluded": 3,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "malachi": {
+        "bookId": "malachi",
+        "bookName": "Malachi",
+        "sourcePath": "src/data/malachi.js",
+        "total": 21,
+        "approved": 18,
+        "excluded": 3,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "matthew": {
+        "bookId": "matthew",
+        "bookName": "Matthew",
+        "sourcePath": "src/data/matthew.js",
+        "total": 105,
+        "approved": 90,
+        "excluded": 15,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "mark": {
+        "bookId": "mark",
+        "bookName": "Mark",
+        "sourcePath": "src/data/mark.js",
+        "total": 56,
+        "approved": 48,
+        "excluded": 8,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "luke": {
+        "bookId": "luke",
+        "bookName": "Luke",
+        "sourcePath": "src/data/luke.js",
+        "total": 70,
+        "approved": 60,
+        "excluded": 10,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "john": {
+        "bookId": "john",
+        "bookName": "John",
+        "sourcePath": "src/data/john.js",
+        "total": 84,
+        "approved": 72,
+        "excluded": 12,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "acts": {
+        "bookId": "acts",
+        "bookName": "Acts",
+        "sourcePath": "src/data/acts.js",
+        "total": 70,
+        "approved": 60,
+        "excluded": 10,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "romans": {
+        "bookId": "romans",
+        "bookName": "Romans",
+        "sourcePath": "src/data/romans.js",
+        "total": 56,
+        "approved": 48,
+        "excluded": 8,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "1-corinthians": {
+        "bookId": "1-corinthians",
+        "bookName": "1 Corinthians",
+        "sourcePath": "src/data/corinthians1.js",
+        "total": 21,
+        "approved": 18,
+        "excluded": 3,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "2-corinthians": {
+        "bookId": "2-corinthians",
+        "bookName": "2 Corinthians",
+        "sourcePath": "src/data/corinthians2.js",
+        "total": 14,
+        "approved": 12,
+        "excluded": 2,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "galatians": {
+        "bookId": "galatians",
+        "bookName": "Galatians",
+        "sourcePath": "src/data/galatians.js",
+        "total": 14,
+        "approved": 12,
+        "excluded": 2,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "ephesians": {
+        "bookId": "ephesians",
+        "bookName": "Ephesians",
+        "sourcePath": "src/data/ephesians.js",
+        "total": 14,
+        "approved": 12,
+        "excluded": 2,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "philippians": {
+        "bookId": "philippians",
+        "bookName": "Philippians",
+        "sourcePath": "src/data/philippians.js",
+        "total": 14,
+        "approved": 12,
+        "excluded": 2,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "colossians": {
+        "bookId": "colossians",
+        "bookName": "Colossians",
+        "sourcePath": "src/data/colossians.js",
+        "total": 14,
+        "approved": 12,
+        "excluded": 2,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "1-thessalonians": {
+        "bookId": "1-thessalonians",
+        "bookName": "1 Thessalonians",
+        "sourcePath": "src/data/thessalonians1.js",
+        "total": 14,
+        "approved": 12,
+        "excluded": 2,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "2-thessalonians": {
+        "bookId": "2-thessalonians",
+        "bookName": "2 Thessalonians",
+        "sourcePath": "src/data/thessalonians2.js",
+        "total": 7,
+        "approved": 6,
+        "excluded": 1,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "1-timothy": {
+        "bookId": "1-timothy",
+        "bookName": "1 Timothy",
+        "sourcePath": "src/data/timothy1.js",
+        "total": 14,
+        "approved": 12,
+        "excluded": 2,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "2-timothy": {
+        "bookId": "2-timothy",
+        "bookName": "2 Timothy",
+        "sourcePath": "src/data/timothy2.js",
+        "total": 14,
+        "approved": 12,
+        "excluded": 2,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "titus": {
+        "bookId": "titus",
+        "bookName": "Titus",
+        "sourcePath": "src/data/titus.js",
+        "total": 21,
+        "approved": 18,
+        "excluded": 3,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "philemon": {
+        "bookId": "philemon",
+        "bookName": "Philemon",
+        "sourcePath": "src/data/philemon.js",
+        "total": 7,
+        "approved": 6,
+        "excluded": 1,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "hebrews": {
+        "bookId": "hebrews",
+        "bookName": "Hebrews",
+        "sourcePath": "src/data/hebrews.js",
+        "total": 21,
+        "approved": 18,
+        "excluded": 3,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "james": {
+        "bookId": "james",
+        "bookName": "James",
+        "sourcePath": "src/data/james.js",
+        "total": 14,
+        "approved": 12,
+        "excluded": 2,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "1-peter": {
+        "bookId": "1-peter",
+        "bookName": "1 Peter",
+        "sourcePath": "src/data/peter1.js",
+        "total": 14,
+        "approved": 12,
+        "excluded": 2,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "2-peter": {
+        "bookId": "2-peter",
+        "bookName": "2 Peter",
+        "sourcePath": "src/data/peter2.js",
+        "total": 7,
+        "approved": 6,
+        "excluded": 1,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "1-john": {
+        "bookId": "1-john",
+        "bookName": "1 John",
+        "sourcePath": "src/data/john1.js",
+        "total": 14,
+        "approved": 12,
+        "excluded": 2,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "2-john": {
+        "bookId": "2-john",
+        "bookName": "2 John",
+        "sourcePath": "src/data/john2.js",
+        "total": 7,
+        "approved": 6,
+        "excluded": 1,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "3-john": {
+        "bookId": "3-john",
+        "bookName": "3 John",
+        "sourcePath": "src/data/john3.js",
+        "total": 7,
+        "approved": 5,
+        "excluded": 1,
+        "reviewNeeded": 1,
+        "rejected": 0
+      },
+      "jude": {
+        "bookId": "jude",
+        "bookName": "Jude",
+        "sourcePath": "src/data/jude.js",
+        "total": 7,
+        "approved": 6,
+        "excluded": 1,
+        "reviewNeeded": 0,
+        "rejected": 0
+      },
+      "revelation": {
+        "bookId": "revelation",
+        "bookName": "Revelation",
+        "sourcePath": "src/data/revelation.js",
+        "total": 91,
+        "approved": 78,
+        "excluded": 13,
+        "reviewNeeded": 0,
+        "rejected": 0
+      }
+    }
+  },
+  "issues": [
+    {
+      "id": "RUT-05-A-Q1",
+      "bookId": "ruth",
+      "lessonId": "RUT-05-A",
+      "sourcePath": "src/data/ruth.js",
+      "questionType": "HOW_MANY",
+      "status": "review_needed",
+      "reasons": [
+        "KJV reference check failed: Unrecognized segment \"(book structure)\" in \"Ruth (book structure)\""
+      ]
+    },
+    {
+      "id": "3JN-01-A-Q6",
+      "bookId": "3-john",
+      "lessonId": "3JN-01-A",
+      "sourcePath": "src/data/john3.js",
+      "questionType": "SEQUENCE",
+      "status": "review_needed",
+      "reasons": [
+        "KJV reference check failed: Verse 1-15 out of bounds for 3 John 1 in \"3 John 1:1-15\""
+      ]
+    }
+  ]
+}
