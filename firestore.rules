@@ -21,10 +21,19 @@ service cloud.firestore {
     }
 
     function isSafeProfileUpdate() {
-      let allowed = ['displayName','phoneNumber','networkProvider',
-                     'profileComplete','themePreference','soundEnabled',
-                     'notificationPrefs','username'];
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowed);
+      let allowed = [
+        'displayName', 'phoneNumber', 'networkProvider',
+        'profileComplete', 'themePreference', 'soundEnabled',
+        'notificationPrefs', 'username', 'avatar', 'avatarId', 'timezone'
+      ];
+      let d = request.resource.data;
+      let changed = d.diff(resource.data).affectedKeys();
+      return changed.hasOnly(allowed)
+        && (!changed.hasAny(['displayName']) || (d.displayName is string && d.displayName.size() <= 60))
+        && (!changed.hasAny(['timezone']) || (d.timezone is string && d.timezone.size() > 0 && d.timezone.size() <= 100))
+        && (!changed.hasAny(['soundEnabled']) || d.soundEnabled is bool)
+        && (!changed.hasAny(['profileComplete']) || d.profileComplete is bool)
+        && (!changed.hasAny(['themePreference']) || d.themePreference in ['light', 'dark', 'system']);
     }
 
     // A username on a profile must be reserved by the same user, and the old one released.
@@ -45,7 +54,7 @@ service cloud.firestore {
     }
 
     function isOpponentMatchUpdate() {
-      let allowed = ['opponentId','opponentName','opponentScore',
+      let allowed = ['opponentId','opponentName','opponentAvatar','opponentScore',
                      'opponentPct','opponentDone','opponentDoneAt',
                      'opponentAnswers','status','messages'];
       let canAct = resource.data.opponentId == request.auth.uid ||
@@ -61,11 +70,10 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // ── USERS ──
+    // ── USERS (created server-side by initialiseUserProfile; clients may update safe fields only) ──
     match /users/{uid} {
       allow read:   if isOwner(uid) || isAdmin();
-      allow create: if isOwner(uid) && usernameOk(uid) &&
-        request.resource.data.get('role', 'user') == 'user';
+      allow create: if false;
       allow update: if (isOwner(uid) && isSafeProfileUpdate() && usernameOk(uid)) || isAdmin();
       allow delete: if false;
     }
@@ -81,45 +89,43 @@ service cloud.firestore {
       allow delete: if isAuth() && resource.data.uid == request.auth.uid;
     }
 
-    // ── USER STATS ──
+    // ── USER STATS (server-authoritative; admin panel may credit weekly winners) ──
     match /userStats/{uid} {
       allow read:  if isOwner(uid) || isAdmin();
       allow write: if isAdmin();
     }
 
-    // ── USER ACHIEVEMENTS ──
+    // ── USER ACHIEVEMENTS (server-authoritative) ──
     match /userAchievements/{uid} {
       allow read:  if isOwner(uid) || isAdmin();
       allow write: if isAdmin();
     }
 
-    // ── USER DAILY STATE ──
+    // ── USER DAILY STATE (server-authoritative) ──
     match /userDailyState/{uid} {
       allow read:  if isOwner(uid) || isAdmin();
       allow write: if isAdmin();
     }
 
-    // ── USER PROGRESS (Learning Path — NEW v5) ──
+    // ── USER PROGRESS (server-authoritative) ──
     match /userProgress/{uid} {
       allow read:  if isOwner(uid) || isAdmin();
       allow write: if isAdmin();
     }
 
-    // ── QUIZ SESSIONS ──
+    // ── QUIZ SESSIONS (server-owned lifecycle only) ──
     match /quizSessions/{sessionId} {
       allow read:   if isAuth() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if isAuth() && request.resource.data.userId == request.auth.uid;
-      allow update: if isAuth() && (
-        resource.data.userId == request.auth.uid || isAdmin()
-      );
+      allow create: if false;
+      allow update: if false;
       allow delete: if false;
     }
 
-    // ── QUIZ ATTEMPTS ──
+    // ── QUIZ ATTEMPTS (immutable server-created records only) ──
     match /quizAttempts/{attemptId} {
       allow read:   if isAuth() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if isAuth();
-      allow update: if isAdmin();
+      allow create: if false;
+      allow update: if false;
       allow delete: if false;
     }
 
@@ -141,34 +147,32 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // ── REWARD CLAIMS ──
+    // ── REWARD CLAIMS (must be created via processRewardClaim Cloud Function) ──
     match /rewardClaims/{claimId} {
       allow read:   if isAuth() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if isAuth()
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.status == 'pending';
+      allow create: if false;
       allow update: if isAdmin();
       allow delete: if false;
     }
 
-    // ── QUESTIONS (Daily Challenge pool) ──
+    // ── QUESTIONS (Answer keys protected — admin & Cloud Functions only) ──
     match /questions/{questionId} {
-      allow read:  if true;
+      allow read:  if isAdmin();
       allow write: if isAdmin();
 
       match /analytics/{doc} {
         allow read:  if isAdmin();
-        allow write: if isAuth();
+        allow write: if false;
       }
     }
 
-    // ── PATH QUESTIONS (Learning Path pool — NEW v5) ──
+    // ── PATH QUESTIONS (Answer keys protected — admin & Cloud Functions only) ──
     match /pathQuestions/{questionId} {
-      allow read:  if true;
+      allow read:  if isAdmin();
       allow write: if isAdmin();
     }
 
-    // ── PATH STRUCTURE (sections/units/lessons/rounds — NEW v5, admin-managed) ──
+    // ── PATH STRUCTURE (sections/units/lessons/rounds — admin-managed) ──
     match /sections/{sectionId} {
       allow read:  if true;
       allow write: if isAdmin();
@@ -182,7 +186,7 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     match /rounds/{roundId} {
-      allow read:  if true;
+      allow read:  if isAdmin();
       allow write: if isAdmin();
     }
 
@@ -193,6 +197,15 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']);
       allow create: if isAdmin();
       allow delete: if isAuth() && resource.data.userId == request.auth.uid;
+    }
+
+    // ── PENDING NOTIFICATIONS (weekly win queue written by Cloud Functions) ──
+    match /pendingNotifications/{notifId} {
+      allow read:   if isAuth() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow update: if isAuth() && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen'])
+        && request.resource.data.seen == true;
+      allow create, delete: if isAdmin();
     }
 
     // ── PUSH TOKENS ──
@@ -211,19 +224,18 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // ── ADMIN LOGS ──
+    // ── ADMIN LOGS (strictly admin & server-only) ──
     match /adminLogs/{logId} {
       allow read, write: if isAdmin();
-      allow create: if isAuth();
     }
 
-    // ── MATCHES (challenge system) ──
+    // ── MATCHES (challenge system — full server-scoring migration scoped in Batch 10) ──
     match /matches/{matchId} {
       allow read: if isAuth() || isAdmin();
 
       allow create: if isAuth() &&
         request.resource.data.creatorId == request.auth.uid &&
-        !('winnerId' in request.resource.data) &&
+        !('winnerId' in request.resource.data && request.resource.data.winnerId != null) &&
         !('completedAt' in request.resource.data);
 
       allow update: if isAdmin() || (
@@ -244,9 +256,16 @@ service cloud.firestore {
     // ── INCOMING CHALLENGES ──
     match /incomingChallenges/{targetUid} {
       allow read, delete: if isOwner(targetUid);
-      allow create, update: if isAuth() &&
-        request.auth.uid != targetUid &&
-        request.resource.data.challengerId == request.auth.uid;
+      allow create, update: if isAuth()
+        && request.auth.uid != targetUid
+        && request.resource.data.challengerId == request.auth.uid
+        && request.resource.data.targetUid == targetUid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly([
+          'matchId', 'code', 'challengerId', 'challengerName',
+          'challengerAvatar', 'targetUid', 'targetName',
+          'expiresAt', 'createdAt', 'status'
+        ]);
     }
 
     // ── DEFAULT DENY ──

@@ -84,8 +84,6 @@ import { checkAndShowAnnouncements }            from './services/notification.se
 import { checkDailyLimit, loadQuizStateFromStorage,
          clearQuizStorage, createQuizSession,
          saveQuizStateToStorage, hasResumableQuiz } from './services/quiz.service.js';
-import { createLocalQuizSession,
-         submitLocalQuizSession }               from './services/localquiz.service.js';
 import { fetchLeaderboard, subscribeLeaderboard,
          unsubscribeLeaderboard, renderLeaderboardRows,
          renderUserRank }                       from './services/leaderboard.service.js';
@@ -1228,17 +1226,8 @@ async function handleStartQuiz(resume = false) {
         return handleStartQuiz(false);
       }
     } else {
-      try {
-        sessionData = await createQuizSession();
-        _activeLocalSession = null;
-      } catch (cloudErr) {
-        console.warn('[App] Cloud Function unavailable, using local fallback:', cloudErr.message);
-        const questions = await getLocalQuestions();
-        if (questions.length === 0)
-          throw new Error('Quiz questions are not available yet. Please check back soon!');
-        sessionData = await createLocalQuizSession(questions);
-        _activeLocalSession = { questions: sessionData.questions };
-      }
+      sessionData = await createQuizSession();
+      _activeLocalSession = null;
     }
 
     const qp = await getQuizPage();
@@ -1246,9 +1235,7 @@ async function handleStartQuiz(resume = false) {
     await qp.initQuizScreen(sessionData, {
       onComplete:  handleQuizComplete,
       onAbandon:   handleQuizAbandon,
-      localSubmit: _activeLocalSession
-        ? (sid, answers) => submitLocalQuizSession(sid, answers, _activeLocalSession.questions)
-        : null
+      localSubmit: null
     });
   } catch (err) {
     showToast(err.message, 'error');
