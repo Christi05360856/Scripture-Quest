@@ -34,7 +34,14 @@ function firstNameOf(user, profile) {
   return String(full).trim().split(/\s+/)[0] || '';
 }
 
-function untilMidnight() {
+function untilReset(nextQuizTime) {
+  if (nextQuizTime) {
+    const target = nextQuizTime instanceof Date ? nextQuizTime.getTime() : new Date(nextQuizTime).getTime();
+    if (Number.isFinite(target)) {
+      const m = Math.max(1, Math.floor((target - Date.now()) / 60000));
+      return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
+    }
+  }
   const n = new Date();
   const end = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1);
   const m = Math.max(1, Math.floor((end - n) / 60000));
@@ -88,7 +95,7 @@ export function renderHomeDashboard(container, { navigate, offline = (typeof nav
     let sub = loaded ? '' : 'Checking today’s attempts…';
     let cta = 'Start quiz';
     if (resume) { sub = `Question ${resume.index + 1} of ${resume.questions.length} — pick up where you left off`; cta = 'Resume quiz'; }
-    else if (blocked) { sub = `Today’s quiz is done. Next one in ${untilMidnight()}.`; cta = 'See details'; title = 'All done for today'; }
+    else if (blocked) { sub = `Today’s quiz is done. Next one in ${untilReset(limit?.nextQuizTime)}.`; cta = 'See details'; title = 'All done for today'; }
     else if (left !== null) { sub = left > 0 ? '1 quiz left today · 15 questions' : 'Today’s quiz is done · 15 questions'; }
 
     const dots = left === null ? '' : `<span class="sq-hm-dots" aria-hidden="true">${

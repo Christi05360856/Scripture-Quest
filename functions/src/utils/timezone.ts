@@ -71,3 +71,55 @@ export function getPreviousDateKey(dateKey: string): string {
   const prev = new Date(Date.UTC(year, month - 1, day - 1));
   return prev.toISOString().split('T')[0];
 }
+
+/**
+ * Given a YYYY-MM-DD date key, returns the next calendar day's YYYY-MM-DD.
+ */
+export function getNextDateKey(dateKey: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
+  if (!match) {
+    throw new Error(`Invalid dateKey format: ${dateKey}`);
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const next = new Date(Date.UTC(year, month - 1, day + 1));
+  return next.toISOString().split('T')[0];
+}
+
+function getLocalWallClockMs(instantMs: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(new Date(instantMs));
+
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value || 0);
+  return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
+}
+
+/**
+ * Computes the exact UTC epoch milliseconds of the next local midnight
+ * in the given IANA timezone (with safe UTC fallback).
+ */
+export function getNextMidnightMsForTimeZone(date: Date, timeZone: string): number {
+  const resolved = resolveTimeZone(timeZone).timeZone;
+  const todayKey = getDateKeyForTimeZone(date, resolved);
+  const tomorrowKey = getNextDateKey(todayKey);
+  const [y, m, d] = tomorrowKey.split('-').map(Number);
+  const targetWallMs = Date.UTC(y, m - 1, d, 0, 0, 0);
+
+  let guess = targetWallMs;
+  for (let i = 0; i < 3; i += 1) {
+    const actualWallMs = getLocalWallClockMs(guess, resolved);
+    const diff = targetWallMs - actualWallMs;
+    if (diff === 0) break;
+    guess += diff;
+  }
+  return guess;
+}

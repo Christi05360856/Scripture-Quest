@@ -5,6 +5,12 @@
 // ============================================
 
 import { admin } from '../firebaseAdmin';
+import {
+  getDateKeyForTimeZone,
+  getNextMidnightMsForTimeZone,
+  getPreviousDateKey,
+  resolveTimeZone
+} from './timezone';
 
 // ── Week epoch (must match frontend constants.js) ──
 const WEEK_EPOCH_MS = new Date('2026-05-04T08:00:00Z').getTime();
@@ -17,32 +23,32 @@ export function getCurrentWeekId(): string {
   return `2026-W${weekNum}`;
 }
 
-// ── Get today's date string (UTC) ──
-export function getTodayDateString(): string {
-  return new Date().toISOString().split('T')[0]; // "2026-05-28"
+// ── Get today's date string in a user's saved timezone (safe UTC fallback) ──
+export function getTodayDateString(timeZone?: unknown, now: Date = new Date()): string {
+  const resolved = resolveTimeZone(timeZone).timeZone;
+  return getDateKeyForTimeZone(now, resolved);
 }
 
-// ── Get midnight boundaries for today (UTC) ──
-export function getTodayBoundaries() {
-  const now       = new Date();
-  const startUTC  = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  const endUTC    = new Date(startUTC.getTime() + 24 * 60 * 60 * 1000);
-  return {
-    start: admin.firestore.Timestamp.fromDate(startUTC),
-    end:   admin.firestore.Timestamp.fromDate(endUTC)
-  };
+// ── Get next midnight boundary in a user's saved timezone ──
+export function getNextQuizResetMs(timeZone?: unknown, now: Date = new Date()): number {
+  const resolved = resolveTimeZone(timeZone).timeZone;
+  return getNextMidnightMsForTimeZone(now, resolved);
 }
 
 // ─────────────────────────────────────────
 // XP CALCULATION (server-authoritative)
 // ─────────────────────────────────────────
 
+export const DAILY_QUIZ_XP_MULTIPLIER = 2;
+
 export interface XpResult {
-  baseXp:       number;
-  accuracyBonus: number;
+  baseXp:          number;
+  accuracyBonus:   number;
   completionBonus: number;
-  streakBonus:  number;
-  totalXp:      number;
+  streakBonus:     number;
+  subtotalXp:      number;
+  multiplier:      number;
+  totalXp:         number;
 }
 
 export function calculateXp(
@@ -51,18 +57,28 @@ export function calculateXp(
   currentStreak:   number,
   allAnswered:     boolean
 ): XpResult {
-  const percentage    = correctAnswers / totalQuestions;
+  const percentage    = totalQuestions > 0 ? correctAnswers / totalQuestions : 0;
 
   const baseXp        = correctAnswers * 10;
   const accuracyBonus = percentage >= 0.9 ? 90
                       : percentage >= 0.7 ? 40
                       : 0;
   const completionBonus = allAnswered ? 50 : 0;
-  const streakBonus   = Math.min(70, currentStreak * 10);
+  const streakBonus   = Math.min(70, Math.max(0, currentStreak) * 10);
 
-  const totalXp = baseXp + accuracyBonus + completionBonus + streakBonus;
+  const subtotalXp = baseXp + accuracyBonus + completionBonus + streakBonus;
+  const multiplier = DAILY_QUIZ_XP_MULTIPLIER;
+  const totalXp    = subtotalXp * multiplier;
 
-  return { baseXp, accuracyBonus, completionBonus, streakBonus, totalXp };
+  return {
+    baseXp,
+    accuracyBonus,
+    completionBonus,
+    streakBonus,
+    subtotalXp,
+    multiplier,
+    totalXp
+  };
 }
 
 // ─────────────────────────────────────────
@@ -115,10 +131,11 @@ export interface StreakResult {
 export function calculateStreak(
   lastQuizDate:   string | null,
   currentStreak:  number,
-  longestStreak:  number
+  longestStreak:  number,
+  todayKey:       string = getTodayDateString()
 ): StreakResult {
-  const today     = getTodayDateString();
-  const yesterday = getYesterdayDateString();
+  const today     = todayKey;
+  const yesterday = getPreviousDateKey(today);
 
   if (!lastQuizDate) {
     // First quiz ever
@@ -142,12 +159,6 @@ export function calculateStreak(
 
   // Missed a day — streak resets
   return { newStreak: 1, longestStreak, streakBroken: true };
-}
-
-function getYesterdayDateString(): string {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() - 1);
-  return d.toISOString().split('T')[0];
 }
 
 // ─────────────────────────────────────────

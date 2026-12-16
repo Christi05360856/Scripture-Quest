@@ -2,6 +2,7 @@
 import './firebaseAdmin';
 
 export { initialiseUserProfile }      from './auth/initialiseUserProfile';
+export { getDailyQuizStatus }         from './quiz/getDailyStatus';
 export { createQuizSession }          from './quiz/createSession';
 export { submitQuizSession }          from './quiz/submitSession';
 export { processRewardClaim }         from './rewards/processRewardClaim';

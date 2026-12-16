@@ -5,12 +5,10 @@
 // ============================================
 
 import { httpsCallable }       from 'firebase/functions';
-import { doc, getDoc, query,
-         collection, where,
-         getDocs, Timestamp }  from 'firebase/firestore';
+import { doc, getDoc }         from 'firebase/firestore';
 import { functions, db, auth } from '../firebase/config.js';
 import { setState, resetQuiz,
-         getState }            from '../state/store.js';
+         getState, getUserProfile } from '../state/store.js';
 import { showToast }           from '../utils/toast.js';
 import { MAX_QUIZZES_PER_DAY,
   QUIZ_STATE_KEY,
@@ -24,7 +22,8 @@ import { MAX_QUIZZES_PER_DAY,
 } from '../utils/constants.js';
 
 // ── Cloud Function references ──
-const _createSession = httpsCallable(functions, FUNCTIONS.CREATE_SESSION);
+const _getDailyStatus = httpsCallable(functions, FUNCTIONS.DAILY_QUIZ_STATUS);
+const _createSession  = httpsCallable(functions, FUNCTIONS.CREATE_SESSION);
 const _submitSession  = httpsCallable(functions, FUNCTIONS.SUBMIT_SESSION);
 
 // ============================================
@@ -120,44 +119,53 @@ export async function submitQuizSession(sessionId, userAnswers) {
 // Cloud Function is the real enforcer.
 // ============================================
 
+function _dateKeyInTimeZone(tz) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz || 'UTC',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().split('T')[0];
+  }
+}
+
 export async function checkDailyLimit() {
   const user = auth.currentUser;
   if (!user) return { blocked: true, remaining: 0, reason: 'not_logged_in' };
 
   try {
-    const now         = new Date();
-    const todayStart  = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const todayEnd    = new Date(todayStart);
-    todayEnd.setDate(todayEnd.getDate() + 1);
-
-    const q = query(
-      collection(db, COLLECTIONS.QUIZ_ATTEMPTS),
-      where('userId',    '==', user.uid),
-      where('timestamp', '>=', Timestamp.fromDate(todayStart)),
-      where('timestamp', '<',  Timestamp.fromDate(todayEnd))
-    );
-
-    const snap = await getDocs(q);
-    const taken     = snap.size;
-    const maxPerDay = MAX_QUIZZES_PER_DAY;
-    const remaining = Math.max(0, maxPerDay - taken);
-
-    if (remaining <= 0) {
-      const msUntilMidnight = todayEnd - now;
-      return {
-        blocked:          true,
-        remaining:        0,
-        takenToday:       taken,
-        msUntilMidnight,
-        nextQuizTime:     todayEnd
-      };
-    }
-
-    return { blocked: false, remaining, takenToday: taken };
+    const res = await _getDailyStatus({});
+    const d = res.data || {};
+    return {
+      blocked: Boolean(d.blocked),
+      remaining: Number.isFinite(d.remaining) ? d.remaining : MAX_QUIZZES_PER_DAY,
+      takenToday: Number.isFinite(d.takenToday) ? d.takenToday : 0,
+      dayKey: d.dayKey || null,
+      timezone: d.timezone || 'UTC',
+      msUntilMidnight: d.msUntilReset ?? null,
+      nextQuizTime: d.nextQuizTime ? new Date(d.nextQuizTime) : null
+    };
   } catch (err) {
-    console.error('[Quiz] Daily limit check error:', err);
-    // Fail open — Cloud Function will enforce on submit
-    return { blocked: false, remaining: 1, takenToday: 0, error: err.message };
+    console.warn('[Quiz] Status callable failed, checking userDailyState fallback:', err?.message);
+    try {
+      const tz = getUserProfile()?.timezone || 'UTC';
+      const dayKey = _dateKeyInTimeZone(tz);
+      const dailySnap = await getDoc(doc(db, COLLECTIONS.USER_DAILY, user.uid));
+      const blocked = dailySnap.exists() && dailySnap.data()?.lastQuizDate === dayKey;
+      return {
+        blocked,
+        remaining: blocked ? 0 : MAX_QUIZZES_PER_DAY,
+        takenToday: blocked ? 1 : 0,
+        dayKey,
+        timezone: tz
+      };
+    } catch (fallbackErr) {
+      console.error('[Quiz] Daily limit check error:', fallbackErr);
+      return { blocked: false, remaining: 1, takenToday: 0, error: fallbackErr.message };
+    }
   }
 }
 

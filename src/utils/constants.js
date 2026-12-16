@@ -49,6 +49,7 @@ export const COLLECTIONS = {
 
 export const FUNCTIONS = {
   INITIALISE_USER_PROFILE:    'initialiseUserProfile',
+  DAILY_QUIZ_STATUS:          'getDailyQuizStatus',
   CREATE_SESSION:             'createQuizSession',
   SUBMIT_SESSION:             'submitQuizSession',
   CLAIM_REWARD:               'processRewardClaim',

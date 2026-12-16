@@ -1,167 +1,395 @@
+// ============================================
+// SCRIPTUREQUEST v2.0 — submitQuizSession
+// Transaction-safe, idempotent Daily Quiz scoring.
+// Enforces session ownership, expiry, input bounds,
+// deterministic daily attempt ID, 2x Daily Quiz XP,
+// user-timezone streak, and canonical achievements.
+// ============================================
+
 import * as functions from 'firebase-functions';
 import { admin, db } from '../firebaseAdmin';
 import {
-  getCurrentWeekId, getTodayDateString,
-  calculateXp, calculateLevel, calculateStreak, calculateScore,
-  isSuspiciousSubmission, safeCommit, log, logError
+  getCurrentWeekId,
+  getTodayDateString,
+  calculateXp,
+  calculateLevel,
+  calculateStreak,
+  calculateScore,
+  isSuspiciousSubmission,
+  log,
+  logError
 } from '../utils/helpers';
+import { resolveTimeZone } from '../utils/timezone';
 
-interface SubmitData { sessionId: string; answers: Record<string, number>; }
+interface SubmitData {
+  sessionId: unknown;
+  answers: unknown;
+}
+
+const EXPIRY_GRACE_MS = 60 * 1000;
+
+export function validateAndSanitizeAnswers(
+  rawAnswers: unknown,
+  questionDocs: Array<{ options?: string[] }>
+): Record<string, number> {
+  if (!rawAnswers || typeof rawAnswers !== 'object' || Array.isArray(rawAnswers)) {
+    throw new functions.https.HttpsError('invalid-argument', 'answers must be an object.');
+  }
+
+  const sanitized: Record<string, number> = {};
+  const entries = Object.entries(rawAnswers as Record<string, unknown>);
+
+  for (const [key, val] of entries) {
+    if (!/^\d+$/.test(key)) {
+      throw new functions.https.HttpsError('invalid-argument', `Invalid question index: ${key}`);
+    }
+    const qIdx = Number(key);
+    if (!Number.isInteger(qIdx) || qIdx < 0 || qIdx >= questionDocs.length) {
+      throw new functions.https.HttpsError('invalid-argument', `Question index out of bounds: ${key}`);
+    }
+    const optionCount = Array.isArray(questionDocs[qIdx]?.options)
+      ? questionDocs[qIdx].options!.length
+      : 4;
+    if (typeof val !== 'number' || !Number.isInteger(val) || val < 0 || val >= optionCount) {
+      throw new functions.https.HttpsError('invalid-argument', `Invalid option index for question ${key}`);
+    }
+    sanitized[key] = val;
+  }
+
+  return sanitized;
+}
+
+export interface AchievementAward {
+  id: string;
+  label: string;
+}
+
+export function evaluateAchievements(
+  alreadyUnlockedIds: Set<string>,
+  quizzesTakenAfter: number,
+  percentage: number,
+  streak: number,
+  level: number
+): AchievementAward[] {
+  const candidates: AchievementAward[] = [];
+  if (percentage === 100) candidates.push({ id: 'perfect_score', label: 'Perfect Score! 🏆' });
+  if (streak >= 7) candidates.push({ id: 'streak_7', label: '7-Day Streak! 🔥' });
+  if (streak >= 30) candidates.push({ id: 'streak_30', label: '30-Day Streak! 🌟' });
+  if (quizzesTakenAfter >= 10) candidates.push({ id: 'quizzes_10', label: '10 Quizzes Completed! 📚' });
+  if (quizzesTakenAfter >= 50) candidates.push({ id: 'quizzes_50', label: '50 Quizzes — Bible Scholar! 🎓' });
+  if (quizzesTakenAfter >= 100) candidates.push({ id: 'quizzes_100', label: '100 Quizzes — Legend! 👑' });
+  if (level >= 5) candidates.push({ id: 'level_5', label: 'Level 5 Reached! ⭐' });
+  if (level >= 10) candidates.push({ id: 'level_10', label: 'Level 10 — Bible Expert! 🏅' });
+
+  return candidates.filter((a) => !alreadyUnlockedIds.has(a.id));
+}
 
 export const submitQuizSession = functions.https.onCall(async (data: SubmitData, context) => {
-  if (!context.auth) throw new functions.https.HttpsError('unauthenticated', 'You must be logged in.');
+  if (!context.auth) {
+    throw new functions.https.HttpsError('unauthenticated', 'You must be logged in.');
+  }
   const uid = context.auth.uid;
-  const { sessionId, answers } = data;
+  const sessionId = typeof data?.sessionId === 'string' ? data.sessionId.trim() : '';
 
-  if (!sessionId) throw new functions.https.HttpsError('invalid-argument', 'sessionId required.');
-  if (!answers || typeof answers !== 'object') throw new functions.https.HttpsError('invalid-argument', 'answers required.');
+  if (!sessionId) {
+    throw new functions.https.HttpsError('invalid-argument', 'sessionId required.');
+  }
+  if (!data?.answers || typeof data.answers !== 'object' || Array.isArray(data.answers)) {
+    throw new functions.https.HttpsError('invalid-argument', 'answers required.');
+  }
 
   log('submitQuizSession', 'Submission received', { uid, sessionId });
 
   try {
-    const sessionRef  = db.collection('quizSessions').doc(sessionId);
-    const sessionSnap = await sessionRef.get();
-    if (!sessionSnap.exists) throw new functions.https.HttpsError('not-found', 'Session not found.',
-      { userMessage: 'Quiz session not found. Please start a new quiz.' });
-
-    const session = sessionSnap.data()!;
-    if (session.userId !== uid) throw new functions.https.HttpsError('permission-denied', 'Not your session.');
-    if (session.completed) throw new functions.https.HttpsError('already-exists', 'Already submitted.',
-      { userMessage: 'This quiz has already been submitted.' });
-
-    const submittedAt = new Date();
-
-    // Anti-cheat: impossible speed
-    if (isSuspiciousSubmission(session.createdAt, submittedAt, session.questionIds.length)) {
-      log('submitQuizSession', 'SUSPICIOUS: impossible speed', { uid, sessionId });
-      db.collection('adminLogs').add({ adminId: 'SYSTEM', action: 'suspicious_activity',
-        targetId: uid, metadata: { sessionId, type: 'impossible_speed' },
-        timestamp: admin.firestore.Timestamp.now() });
+    const sessionRef = db.collection('quizSessions').doc(sessionId);
+    const initialSessionSnap = await sessionRef.get();
+    if (!initialSessionSnap.exists) {
+      throw new functions.https.HttpsError('not-found', 'Session not found.', {
+        userMessage: 'Quiz session not found. Please start a new quiz.'
+      });
     }
 
-    // Duplicate submission guard
-    const dupSnap = await db.collection('quizAttempts')
-      .where('userId', '==', uid).where('sessionId', '==', sessionId).limit(1).get();
-    if (!dupSnap.empty) throw new functions.https.HttpsError('already-exists', 'Duplicate.',
-      { userMessage: 'This quiz has already been recorded.' });
+    const initialSession = initialSessionSnap.data()!;
+    if (initialSession.userId !== uid) {
+      throw new functions.https.HttpsError('permission-denied', 'Not your session.');
+    }
 
-    const questionIds = session.questionIds as string[];
+    const questionIds = Array.isArray(initialSession.questionIds)
+      ? (initialSession.questionIds as string[])
+      : [];
+    if (!questionIds.length) {
+      throw new functions.https.HttpsError('failed-precondition', 'Session has no questions.');
+    }
+
     const questionDocs = await fetchFullQuestions(questionIds);
+    if (questionDocs.length !== questionIds.length) {
+      throw new functions.https.HttpsError('internal', 'Failed to load session questions.');
+    }
 
-    // Server-side scoring
-    const { score, percentage, allAnswered, passed } = calculateScore(answers, questionDocs, questionIds.length);
+    const sanitizedAnswers = validateAndSanitizeAnswers(data.answers, questionDocs);
 
-    // User stats
-    const statsRef  = db.collection('userStats').doc(uid);
-    const statsSnap = await statsRef.get();
-    const stats     = statsSnap.exists ? statsSnap.data()! : {
-      totalXp: 0, level: 1, currentLevelXp: 0, currentStreak: 0,
-      longestStreak: 0, quizzesTaken: 0, bestScore: 0, perfectScores: 0
-    };
+    const userRef = db.collection('users').doc(uid);
+    const statsRef = db.collection('userStats').doc(uid);
+    const dailyRef = db.collection('userDailyState').doc(uid);
+    const achievementsRef = db.collection('userAchievements').doc(uid);
 
-    const xpResult   = calculateXp(score, questionIds.length, stats.currentStreak, allAnswered);
-    const newTotalXp = (stats.totalXp || 0) + xpResult.totalXp;
-    const levelResult = calculateLevel(newTotalXp, stats.level || 1);
+    const txResult = await db.runTransaction(async (tx) => {
+      const [sessionSnap, userSnap, statsSnap, dailySnap, achievementsSnap] = await Promise.all([
+        tx.get(sessionRef),
+        tx.get(userRef),
+        tx.get(statsRef),
+        tx.get(dailyRef),
+        tx.get(achievementsRef)
+      ]);
 
-    const dailyRef   = db.collection('userDailyState').doc(uid);
-    const dailySnap  = await dailyRef.get();
-    const lastDate   = dailySnap.exists ? dailySnap.data()!.lastQuizDate : null;
-    const streakResult = calculateStreak(lastDate, stats.currentStreak || 0, stats.longestStreak || 0);
+      if (!sessionSnap.exists) {
+        throw new functions.https.HttpsError('not-found', 'Session not found.');
+      }
 
-    const weekId   = getCurrentWeekId();
-    const todayStr = getTodayDateString();
-    const achievements = checkAchievements(stats, score, questionIds.length, percentage,
-      streakResult.newStreak, levelResult.newLevel);
+      const session = sessionSnap.data()!;
+      if (session.userId !== uid) {
+        throw new functions.https.HttpsError('permission-denied', 'Not your session.');
+      }
+      if (session.completed === true || session.status === 'submitted') {
+        throw new functions.https.HttpsError('already-exists', 'Already submitted.', {
+          userMessage: 'This quiz has already been submitted.'
+        });
+      }
 
-    const batch = db.batch();
+      const now = new Date();
+      const expiresAtMs = session.expiresAt?.toMillis?.() ?? 0;
+      if (expiresAtMs > 0 && now.getTime() > expiresAtMs + EXPIRY_GRACE_MS) {
+        throw new functions.https.HttpsError('deadline-exceeded', 'Session expired.', {
+          userMessage: 'This quiz session has expired. Please start a new quiz.'
+        });
+      }
 
-    // Mark session complete
-    batch.update(sessionRef, { completed: true, validated: true,
-      submittedAt: admin.firestore.Timestamp.fromDate(submittedAt),
-      answers, score, percentage, xpEarned: xpResult.totalXp });
+      const userData = userSnap.exists ? userSnap.data()! : {};
+      const { timeZone } = resolveTimeZone(session.timezone || userData.timezone);
+      const dayKey = typeof session.dayKey === 'string' && session.dayKey
+        ? session.dayKey
+        : getTodayDateString(timeZone, now);
 
-    // Immutable attempt record
-    batch.set(db.collection('quizAttempts').doc(), {
-      userId: uid, sessionId, score, totalQuestions: questionIds.length,
-      percentage, xpEarned: xpResult.totalXp, allAnswered,
-      timestamp: admin.firestore.Timestamp.fromDate(submittedAt), weekId, validated: true });
+      const attemptRef = db.collection('quizAttempts').doc(`${uid}_${dayKey}`);
+      const weekId = typeof session.weekId === 'string' && session.weekId
+        ? session.weekId
+        : getCurrentWeekId();
+      const leaderboardRef = db.collection('leaderboardWeekly').doc(weekId).collection('entries').doc(uid);
 
-    // Update userStats
-    batch.set(statsRef, {
-      totalXp: newTotalXp, level: levelResult.newLevel,
-      currentLevelXp: levelResult.currentLevelXp,
-      currentStreak: streakResult.newStreak, longestStreak: streakResult.longestStreak,
-      quizzesTaken: admin.firestore.FieldValue.increment(1),
-      bestScore: Math.max(stats.bestScore || 0, percentage),
-      perfectScores: score === questionIds.length ? admin.firestore.FieldValue.increment(1) : (stats.perfectScores || 0),
-      updatedAt: admin.firestore.Timestamp.fromDate(submittedAt)
-    }, { merge: true });
+      // All reads must complete before any writes in a Firestore transaction.
+      const attemptSnap = await tx.get(attemptRef);
+      if (attemptSnap.exists) {
+        throw new functions.https.HttpsError('already-exists', 'Daily attempt already recorded.', {
+          userMessage: "You've already completed today's quiz."
+        });
+      }
 
-    // Update userDailyState
-    const existingHistory: string[] = dailySnap.exists ? (dailySnap.data()!.questionHistory || []) : [];
-    const newHistory = [...new Set([...existingHistory, ...questionIds])].slice(-100);
-    batch.set(dailyRef, { todayQuizCount: admin.firestore.FieldValue.increment(1),
-      lastQuizDate: todayStr, questionHistory: newHistory,
-      updatedAt: admin.firestore.Timestamp.fromDate(submittedAt) }, { merge: true });
+      const stats = statsSnap.exists
+        ? statsSnap.data()!
+        : {
+            totalXp: 0,
+            level: 1,
+            currentLevelXp: 0,
+            currentStreak: 0,
+            longestStreak: 0,
+            quizzesTaken: 0,
+            bestScore: 0,
+            perfectScores: 0
+          };
 
-    // Update leaderboard
-    batch.set(db.collection('leaderboardWeekly').doc(weekId).collection('entries').doc(uid), {
-      userId: uid, displayName: context.auth.token.name || 'Anonymous',
-      points: admin.firestore.FieldValue.increment(xpResult.totalXp),
-      level: levelResult.newLevel, streak: streakResult.newStreak,
-      quizzesTaken: admin.firestore.FieldValue.increment(1),
-      updatedAt: admin.firestore.Timestamp.fromDate(submittedAt)
-    }, { merge: true });
+      const dailyData = dailySnap.exists ? dailySnap.data()! : {};
+      const lastDate = typeof dailyData.lastQuizDate === 'string' ? dailyData.lastQuizDate : null;
 
-    await safeCommit(batch, 'submitQuizSession');
+      const { score, percentage, allAnswered, passed } = calculateScore(
+        sanitizedAnswers,
+        questionDocs,
+        questionIds.length
+      );
 
-    // Question analytics (non-blocking)
-    updateQuestionAnalytics(questionDocs, answers).catch(() => {});
+      const streakResult = calculateStreak(
+        lastDate,
+        stats.currentStreak || 0,
+        stats.longestStreak || 0,
+        dayKey
+      );
 
-    log('submitQuizSession', 'Complete', { uid, score, percentage, xpEarned: xpResult.totalXp });
+      const xpResult = calculateXp(score, questionIds.length, streakResult.newStreak, allAnswered);
+      const newTotalXp = (stats.totalXp || 0) + xpResult.totalXp;
+      const levelResult = calculateLevel(newTotalXp, stats.level || 1);
+      const newQuizzesTaken = (stats.quizzesTaken || 0) + 1;
 
-    return {
-      score, totalQuestions: questionIds.length, percentage, passed,
-      xpEarned: xpResult.totalXp,
-      xpBreakdown: { base: xpResult.baseXp, accuracy: xpResult.accuracyBonus,
-        completion: xpResult.completionBonus, streak: xpResult.streakBonus },
-      totalXp: newTotalXp, leveledUp: levelResult.leveledUp,
-      oldLevel: levelResult.oldLevel, newLevel: levelResult.newLevel,
-      streak: streakResult.newStreak, streakBroken: streakResult.streakBroken,
-      longestStreak: streakResult.longestStreak,
-      weeklyPoints: xpResult.totalXp, achievementUnlocks: achievements, badgeUnlocks: []
-    };
+      const existingUnlockedMap: Record<string, unknown> = achievementsSnap.exists
+        ? (achievementsSnap.data()?.unlocked || {})
+        : {};
+      const alreadyUnlockedIds = new Set(Object.keys(existingUnlockedMap));
+      const newAchievements = evaluateAchievements(
+        alreadyUnlockedIds,
+        newQuizzesTaken,
+        percentage,
+        streakResult.newStreak,
+        levelResult.newLevel
+      );
 
-  } catch (err: any) {
+      const submittedTs = admin.firestore.Timestamp.fromDate(now);
+      const xpBreakdown = {
+        base: xpResult.baseXp,
+        accuracy: xpResult.accuracyBonus,
+        completion: xpResult.completionBonus,
+        streak: xpResult.streakBonus,
+        subtotal: xpResult.subtotalXp,
+        multiplier: xpResult.multiplier,
+        total: xpResult.totalXp
+      };
+
+      // 1. Transition session active -> submitted
+      tx.update(sessionRef, {
+        status: 'submitted',
+        completed: true,
+        validated: true,
+        submittedAt: submittedTs,
+        answers: sanitizedAnswers,
+        score,
+        percentage,
+        xpEarned: xpResult.totalXp,
+        xpBreakdown
+      });
+
+      // 2. Deterministic daily attempt record
+      tx.set(attemptRef, {
+        userId: uid,
+        sessionId,
+        dayKey,
+        score,
+        totalQuestions: questionIds.length,
+        percentage,
+        xpEarned: xpResult.totalXp,
+        xpBreakdown,
+        allAnswered,
+        timestamp: submittedTs,
+        weekId,
+        validated: true
+      });
+
+      // 3. Authoritative userStats
+      tx.set(statsRef, {
+        totalXp: newTotalXp,
+        level: levelResult.newLevel,
+        currentLevelXp: levelResult.currentLevelXp,
+        currentStreak: streakResult.newStreak,
+        longestStreak: streakResult.longestStreak,
+        quizzesTaken: newQuizzesTaken,
+        bestScore: Math.max(stats.bestScore || 0, percentage),
+        perfectScores: score === questionIds.length
+          ? admin.firestore.FieldValue.increment(1)
+          : (stats.perfectScores || 0),
+        updatedAt: submittedTs
+      }, { merge: true });
+
+      // 4. Authoritative userDailyState
+      const existingHistory: string[] = Array.isArray(dailyData.questionHistory)
+        ? dailyData.questionHistory
+        : [];
+      const newHistory = [...new Set([...existingHistory, ...questionIds])].slice(-100);
+      tx.set(dailyRef, {
+        todayQuizCount: lastDate === dayKey ? (dailyData.todayQuizCount || 0) + 1 : 1,
+        lastQuizDate: dayKey,
+        activeSessionId: null,
+        activeSessionDayKey: null,
+        questionHistory: newHistory,
+        updatedAt: submittedTs
+      }, { merge: true });
+
+      // 5. Weekly leaderboard entry
+      const displayName = userData.displayName || context.auth?.token?.name || 'Anonymous';
+      tx.set(leaderboardRef, {
+        userId: uid,
+        displayName,
+        points: admin.firestore.FieldValue.increment(xpResult.totalXp),
+        level: levelResult.newLevel,
+        streak: streakResult.newStreak,
+        quizzesTaken: admin.firestore.FieldValue.increment(1),
+        updatedAt: submittedTs
+      }, { merge: true });
+
+      // 6. Canonical achievements persistence (idempotent)
+      if (newAchievements.length > 0) {
+        const unlockedPatch: Record<string, unknown> = {};
+        for (const ach of newAchievements) {
+          unlockedPatch[ach.id] = {
+            id: ach.id,
+            label: ach.label,
+            unlockedAt: submittedTs,
+            sessionId
+          };
+        }
+        tx.set(achievementsRef, {
+          userId: uid,
+          unlocked: unlockedPatch,
+          updatedAt: submittedTs
+        }, { merge: true });
+      }
+
+      return {
+        suspiciousSpeed: isSuspiciousSubmission(session.createdAt, now, questionIds.length),
+        payload: {
+          score,
+          totalQuestions: questionIds.length,
+          percentage,
+          passed,
+          xpEarned: xpResult.totalXp,
+          xpBreakdown,
+          totalXp: newTotalXp,
+          leveledUp: levelResult.leveledUp,
+          oldLevel: levelResult.oldLevel,
+          newLevel: levelResult.newLevel,
+          streak: streakResult.newStreak,
+          streakBroken: streakResult.streakBroken,
+          longestStreak: streakResult.longestStreak,
+          weeklyPoints: xpResult.totalXp,
+          achievementUnlocks: newAchievements.map((a) => a.label),
+          badgeUnlocks: []
+        }
+      };
+    });
+
+    // Non-blocking audit/analytics writes outside the transaction
+    if (txResult.suspiciousSpeed) {
+      log('submitQuizSession', 'SUSPICIOUS: impossible speed', { uid, sessionId });
+      db.collection('adminLogs').add({
+        adminId: 'SYSTEM',
+        action: 'suspicious_activity',
+        targetId: uid,
+        metadata: { sessionId, type: 'impossible_speed' },
+        timestamp: admin.firestore.Timestamp.now()
+      }).catch(() => {});
+    }
+    updateQuestionAnalytics(questionDocs, sanitizedAnswers).catch(() => {});
+
+    log('submitQuizSession', 'Complete', {
+      uid,
+      score: txResult.payload.score,
+      percentage: txResult.payload.percentage,
+      xpEarned: txResult.payload.xpEarned
+    });
+
+    return txResult.payload;
+  } catch (err: unknown) {
     if (err instanceof functions.https.HttpsError) throw err;
     logError('submitQuizSession', 'Error', err);
     throw new functions.https.HttpsError('internal', 'Submission failed. Please try again.');
   }
 });
 
-async function fetchFullQuestions(ids: string[]) {
+async function fetchFullQuestions(ids: string[]): Promise<any[]> {
   const results: any[] = [];
   for (let i = 0; i < ids.length; i += 30) {
-    const snap = await db.collection('questions')
-      .where(admin.firestore.FieldPath.documentId(), 'in', ids.slice(i, i + 30)).get();
-    snap.forEach(d => results.push({ id: d.id, ...d.data() }));
+    const snap = await db
+      .collection('questions')
+      .where(admin.firestore.FieldPath.documentId(), 'in', ids.slice(i, i + 30))
+      .get();
+    snap.forEach((d) => results.push({ id: d.id, ...d.data() }));
   }
-  return ids.map(id => results.find(q => q.id === id)).filter(Boolean);
-}
-
-function checkAchievements(stats: any, score: number, total: number,
-  pct: number, streak: number, level: number): string[] {
-  const unlocks: string[] = [];
-  const count = (stats.quizzesTaken || 0) + 1;
-  if (pct === 100)        unlocks.push('Perfect Score! 🏆');
-  if (streak === 7)       unlocks.push('7-Day Streak! 🔥');
-  if (streak === 30)      unlocks.push('30-Day Streak! 🌟');
-  if (count === 10)       unlocks.push('10 Quizzes Completed! 📚');
-  if (count === 50)       unlocks.push('50 Quizzes — Bible Scholar! 🎓');
-  if (count === 100)      unlocks.push('100 Quizzes — Legend! 👑');
-  if (level === 5)        unlocks.push('Level 5 Reached! ⭐');
-  if (level === 10)       unlocks.push('Level 10 — Bible Expert! 🏅');
-  return unlocks;
+  return ids.map((id) => results.find((q) => q.id === id)).filter(Boolean);
 }
 
 async function updateQuestionAnalytics(questions: any[], answers: Record<string, number>) {
@@ -176,4 +404,4 @@ async function updateQuestionAnalytics(questions: any[], answers: Record<string,
     }, { merge: true });
   });
   await batch.commit();
-      }
+}
