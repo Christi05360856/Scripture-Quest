@@ -107,5 +107,7 @@ test('learn progress stamps startedAtMs server-side and submitReview enforces bo
   assert.match(reviewsSrc, /new Set\(questionIds\)\.size !== questionIds\.length/);
   assert.match(reviewsSrc, /q\.bookId !== bookId/);
   assert.match(reviewsSrc, /SCHEDULED_REVIEW_SIZE\s*=\s*5/);
+  assert.match(reviewsSrc, /MIXED_REVIEW_PER_UNIT\s*=\s*3/);
+  assert.match(reviewsSrc, /Mixed Learn Review requires at least 2 due books/);
   assert.match(reviewsSrc, /All review questions must be answered before submitting/);
 });

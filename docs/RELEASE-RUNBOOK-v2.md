@@ -19,10 +19,11 @@ This runbook reflects the hardened `v2.0-development` implementation. Commands a
    node scripts/validate-kjv.mjs && npm run audit:questions && npm test && npm run build && npm --prefix functions test
    ```
    * Expected: KJV `66 books, 31,102 verses`; QA `2,302` approved, `0` `review_needed`, `0` `rejected`; `22/22` root tests pass; Vite `dist/` builds cleanly; `26/26` Functions unit tests pass.
-4. **Run Firebase Emulator rules & auth tests (when Java 17+ is available):**
+4. **Run Firebase Emulator rules, auth, migration & hardening tests (when Java 17+ is available):**
    ```bash
    npx firebase emulators:exec --project system-overhaul --only auth,firestore,functions "npm --prefix functions run test:emulator"
    ```
+   * Expected: `6/6` emulator tests pass (`auth-bootstrap.test.js`, `firestore-rules.test.js`, `hardening-flows.test.js`), including `migrate-questions.mjs --apply` against the local emulator with zero production writes.
 5. **Confirm environment & secret hygiene:**
    * Vercel production environment must **NOT** set `VITE_ENABLE_DEMO=true` or `VITE_DEFAULT_DEMO=true`.
    * Never commit `.env*`, `service-account*.json`, or `*firebase-adminsdk*.json`.

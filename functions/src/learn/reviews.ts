@@ -114,15 +114,14 @@ export const submitReview = functions.https.onCall(
       }
 
       if (mode === 'due') {
-        const expectedSingle = Math.min(SCHEDULED_REVIEW_SIZE, bookPoolSize);
-        const expectedMixed = Math.min(MIXED_REVIEW_PER_UNIT, bookPoolSize);
-        const allowedCounts = data?.isMixed === true
-          ? new Set([expectedMixed])
-          : new Set([expectedSingle, expectedMixed]);
-        if (!allowedCounts.has(questionIds.length)) {
+        const isMixed = data?.isMixed === true;
+        const expectedCount = isMixed
+          ? Math.min(MIXED_REVIEW_PER_UNIT, bookPoolSize)
+          : Math.min(SCHEDULED_REVIEW_SIZE, bookPoolSize);
+        if (questionIds.length !== expectedCount) {
           throw new functions.https.HttpsError(
             'invalid-argument',
-            `Scheduled Learn Review for ${bookId} requires ${[...allowedCounts].join(' or ')} questions.`
+            `Scheduled Learn Review for ${bookId} requires exactly ${expectedCount} questions.`
           );
         }
       } else {
@@ -213,6 +212,19 @@ export const submitReview = functions.https.onCall(
             'failed-precondition',
             'Book learning journey has not started yet.'
           );
+        }
+
+        if (data?.isMixed === true) {
+          const dueCount = Object.values(journeys)
+            .filter((j: any) => j && typeof j.bookId === 'string' && typeof j.startedAtMs === 'number')
+            .filter((j: any) => evaluateBookJourney(j as BookJourneyRecord, nowMs).overallStatus === 'due')
+            .length;
+          if (dueCount < 2) {
+            throw new functions.https.HttpsError(
+              'failed-precondition',
+              'Mixed Learn Review requires at least 2 due books.'
+            );
+          }
         }
 
         const currentEval = evaluateBookJourney(journey, nowMs);

@@ -125,7 +125,7 @@ test('Emulator: Learn progress requires server-validated start event and submitR
   // Fetch Ruth learn_review questions seeded by migration test above
   const ruthIds = ['RUT-01-A-Q6', 'RUT-01-A-Q7', 'RUT-02-A-Q6', 'RUT-02-A-Q7', 'RUT-03-A-Q6'];
 
-  // 3. Reject wrong question count (e.g. only 1 question)
+  // 3. Reject wrong question count (e.g. only 1 or 3 questions on single-book due review)
   const badCount = await callFn('submitReview', {
     bookId: 'ruth',
     checkpoint: 'day7',
@@ -134,6 +134,26 @@ test('Emulator: Learn progress requires server-validated start event and submitR
     mode: 'due'
   }, user.idToken);
   assert.equal(badCount.status, 400);
+
+  const badThreeSingle = await callFn('submitReview', {
+    bookId: 'ruth',
+    checkpoint: 'day7',
+    questionIds: ruthIds.slice(0, 3),
+    answers: { '0': 0, '1': 0, '2': 0 },
+    mode: 'due',
+    isMixed: false
+  }, user.idToken);
+  assert.equal(badThreeSingle.status, 400);
+
+  const badFakeMixed = await callFn('submitReview', {
+    bookId: 'ruth',
+    checkpoint: 'day7',
+    questionIds: ruthIds.slice(0, 3),
+    answers: { '0': 0, '1': 0, '2': 0 },
+    mode: 'due',
+    isMixed: true
+  }, user.idToken);
+  assert.equal(badFakeMixed.status, 400);
 
   // 4. Reject incomplete answers
   const badAnswers = await callFn('submitReview', {
