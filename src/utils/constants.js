@@ -56,6 +56,10 @@ export const FUNCTIONS = {
   SAVE_LEARNING_PROGRESS:     'saveLearningProgress',
   GET_DUE_REVIEWS:            'getDueReviews',
   SUBMIT_REVIEW:              'submitReview',
+  GET_LIBRARY_CATALOGUE:      'getLibraryCatalogue',
+  GET_LIBRARY_BOOK_CONTENT:   'getLibraryBookContent',
+  GET_USER_LIBRARY:           'getUserLibrary',
+  UPDATE_USER_LIBRARY:        'updateUserLibrary',
   CLAIM_REWARD:               'processRewardClaim',
   ARCHIVE_WEEK:               'archiveWeeklyLeaderboard',
   // ── New functions ──

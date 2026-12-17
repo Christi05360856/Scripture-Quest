@@ -27,10 +27,13 @@ const places = new Map(); // bookId -> { chapter, top }
 
 export const readingPlace = (id) => places.get(id);
 
-export function openReader(book, onClose) {
+export function openReader(book, onClose, { chapters = null, onProgress = null } = {}) {
   if (document.getElementById('sq-reader')) return;
+  const list = Array.isArray(chapters) && chapters.length ? chapters : SAMPLE;
+  const isSample = list === SAMPLE;
   let finished = false;
   let { chapter = 0, top = 0 } = places.get(book.id) || {};
+  if (chapter >= list.length) chapter = 0;
 
   const el = document.createElement('div');
   el.id = 'sq-reader';
@@ -47,7 +50,7 @@ export function openReader(book, onClose) {
     <div class="sq-rd-panel" hidden>
       <div class="row"><button type="button" data-size="-1">A−</button><output></output><button type="button" data-size="1">A+</button></div>
       <div class="row">${['light', 'sepia', 'dark'].map((t) => `<button type="button" data-theme-pick="${t}" class="sw-${t}">${t}</button>`).join('')}</div>
-      <select aria-label="Chapters">${SAMPLE.map((c, i) => `<option value="${i}">${i + 1}. ${c.title}</option>`).join('')}</select>
+      <select aria-label="Chapters">${list.map((c, i) => `<option value="${i}">${i + 1}. ${esc(c.title || `Chapter ${i + 1}`)}</option>`).join('')}</select>
     </div>
     <main tabindex="-1"></main>
     <footer><button type="button" data-r="prev">‹ Previous</button><span></span><button type="button" data-r="next"></button></footer>`;
@@ -60,8 +63,10 @@ export function openReader(book, onClose) {
   function progress() {
     const room = page.scrollHeight - page.clientHeight;
     const part = room > 0 ? page.scrollTop / room : 1;
-    q('.bar i').style.width = `${((chapter + part) / SAMPLE.length) * 100}%`;
+    const pct = Math.round(((chapter + part) / list.length) * 100);
+    q('.bar i').style.width = `${pct}%`;
     places.set(book.id, { chapter, top: page.scrollTop });
+    onProgress?.({ chapter, pct, finished: false });
   }
   function look() {
     el.dataset.look = prefs.theme;
@@ -71,12 +76,13 @@ export function openReader(book, onClose) {
     progress();
   }
   function show(scroll = 0) {
-    const c = SAMPLE[chapter];
-    page.innerHTML = `<article><small>Chapter ${chapter + 1} · Sample text</small><h2>${c.title}</h2>${c.text.map((p) => `<p>${p}</p>`).join('')}</article>`;
+    const c = list[chapter];
+    const paragraphs = Array.isArray(c.text) ? c.text : String(c.text || '').split(/\n+/).filter(Boolean);
+    page.innerHTML = `<article><small>Chapter ${chapter + 1}${isSample ? ' · Sample text' : ''}</small><h2>${esc(c.title || `Chapter ${chapter + 1}`)}</h2>${paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}</article>`;
     page.scrollTop = scroll;
     q('[data-r="prev"]').disabled = chapter === 0;
-    q('[data-r="next"]').textContent = chapter === SAMPLE.length - 1 ? 'Finish ✓' : 'Next ›';
-    q('footer span').textContent = `${chapter + 1} / ${SAMPLE.length}`;
+    q('[data-r="next"]').textContent = chapter === list.length - 1 ? 'Finish ✓' : 'Next ›';
+    q('footer span').textContent = `${chapter + 1} / ${list.length}`;
     q('select').value = String(chapter);
     look();
   }
@@ -103,7 +109,13 @@ export function openReader(book, onClose) {
     else if (r === 'aa') { const p = q('.sq-rd-panel'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); }
     else if (r === 'prev') { chapter -= 1; show(); }
     else if (r === 'next') {
-      if (chapter === SAMPLE.length - 1) { finished = true; page.removeEventListener('scroll', progress); places.delete(book.id); close(); }
+      if (chapter === list.length - 1) {
+        finished = true;
+        page.removeEventListener('scroll', progress);
+        places.delete(book.id);
+        onProgress?.({ chapter, pct: 100, finished: true });
+        close();
+      }
       else { chapter += 1; show(); }
     } else if (size) { prefs.size = Math.min(26, Math.max(15, prefs.size + Number(size) * 1)); look(); }
     else if (themePick) { prefs.theme = themePick; look(); }

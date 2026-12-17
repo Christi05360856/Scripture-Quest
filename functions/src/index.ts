@@ -9,6 +9,10 @@ export { getLearningProgress,
          saveLearningProgress }       from './learn/progress';
 export { getDueReviews,
          submitReview }               from './learn/reviews';
+export { getLibraryCatalogue,
+         getLibraryBookContent }      from './library/catalogue';
+export { getUserLibrary,
+         updateUserLibrary }          from './library/userLibrary';
 export { processRewardClaim }         from './rewards/processRewardClaim';
 export { archiveWeeklyLeaderboard }   from './leaderboard/archiveWeeklyLeaderboard';
 export {

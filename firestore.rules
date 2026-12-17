@@ -113,6 +113,22 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // ── CHRISTIAN DIGITAL LIBRARY (rights-aware catalogue + protected content + user library) ──
+    match /libraryBooks/{bookId} {
+      allow read:  if (resource.data.isApproved == true &&
+                       resource.data.rightsStatus in ['public_domain', 'licensed']) || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /libraryContent/{bookId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /userLibrary/{uid} {
+      allow read:  if isOwner(uid) || isAdmin();
+      allow write: if isAdmin();
+    }
+
     // ── QUIZ SESSIONS (server-owned lifecycle only) ──
     match /quizSessions/{sessionId} {
       allow read:   if isAuth() && (resource.data.userId == request.auth.uid || isAdmin());
