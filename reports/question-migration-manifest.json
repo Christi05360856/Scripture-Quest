@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-17T01:30:26.444Z",
-  "mode": "dry-run",
+  "generatedAt": "2026-12-17T13:14:31.709Z",
+  "mode": "apply",
   "targetProject": "system-overhaul",
   "totalAudited": 2681,
   "approvedCount": 2302,
-  "writtenCount": 0,
-  "batchesCommitted": 0,
+  "writtenCount": 2302,
+  "batchesCommitted": 6,
   "byUsage": {
     "daily_quiz": 1538,
     "learn_review": 764

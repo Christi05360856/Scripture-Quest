@@ -182,13 +182,18 @@ test('Firestore Emulator: comprehensive rules coverage across all sensitive coll
     token: alice.idToken, fields: { status: { stringValue: 'accepted' } }
   }), 403);
 
-  // 5. Christian Digital Library: approved/public_domain read allowed, unapproved denied, libraryContent & userLibrary writes denied
+  // 5. Christian Digital Library: approved/public_domain read allowed, unapproved denied, userLibrary owner-only
   assert.equal(await fsRequest('GET', `libraryBooks/LIB_OK_${suffix}`, { token: alice.idToken }), 200);
   assert.equal(await fsRequest('GET', `libraryBooks/LIB_PEND_${suffix}`, { token: alice.idToken }), 403);
-  assert.equal(await fsRequest('GET', `libraryContent/LIB_OK_${suffix}`, { token: alice.idToken }), 403);
+  assert.equal(await fsRequest('GET', `libraryContent/LIB_OK_${suffix}`, { token: alice.idToken }), 200);
+  assert.equal(await fsRequest('GET', `libraryContent/LIB_OK_${suffix}`, { token: null }), 403);
   assert.equal(await fsRequest('GET', `userLibrary/${alice.uid}`, { token: alice.idToken }), 200);
+  assert.equal(await fsRequest('GET', `userLibrary/${alice.uid}`, { token: bob.idToken }), 403);
   assert.equal(await fsRequest('PATCH', `userLibrary/${alice.uid}`, {
     token: alice.idToken, updateMask: ['savedIds'], fields: { savedIds: { arrayValue: { values: [] } } }
+  }), 200);
+  assert.equal(await fsRequest('PATCH', `userLibrary/${alice.uid}`, {
+    token: bob.idToken, updateMask: ['savedIds'], fields: { savedIds: { arrayValue: { values: [] } } }
   }), 403);
 
   // 6. pendingNotifications & adminLogs & pendingPushes

@@ -22,6 +22,9 @@ import { loadUsers, filterUsers }
 import { loadQuestions, filterQuestions, openAddQ, editQ, closeQModal, saveQ, deleteQ }
   from './admin-questions.js';
 
+import { loadLibraryBooks, wireLibraryAdminEvents }
+  from './admin-library.js';
+
 import { loadLeaderboard }
   from './admin-leaderboard.js';
 
@@ -78,6 +81,7 @@ window.refreshCurrent = () => ({
   users:         loadUsers,
   rewards:       loadRewards,
   questions:     loadQuestions,
+  library:       loadLibraryBooks,
   leaderboard:   loadLeaderboard,
   announce:      loadAnnouncements,
   notifications: loadNotifHistory,
@@ -123,6 +127,7 @@ startAuthListener(
       loadUsers(),
       loadRewards(),
       loadQuestions(),
+      loadLibraryBooks(),
       loadLeaderboard(),
       loadAnnouncements(),
       loadNotifHistory()
@@ -158,6 +163,7 @@ function wireDashboardListeners() {
         users:         loadUsers,
         rewards:       loadRewards,
         questions:     loadQuestions,
+        library:       loadLibraryBooks,
         leaderboard:   loadLeaderboard,
         announce:      loadAnnouncements,
         notifications: loadNotifHistory,
@@ -165,6 +171,8 @@ function wireDashboardListeners() {
       loaders[sec]?.();
     });
   });
+
+  wireLibraryAdminEvents();
 
   // Top nav
   wire('hamburger-btn',      'click',  toggleSB);

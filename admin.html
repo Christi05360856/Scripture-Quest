@@ -325,6 +325,7 @@
       <button class="nav-item" data-section="users"><i class="fas fa-users"></i> Users</button>
       <div class="sidebar-section-label">Content</div>
       <button class="nav-item" data-section="questions"><i class="fas fa-question-circle"></i> Questions</button>
+      <button class="nav-item" data-section="library"><i class="fas fa-book-open"></i> Library Books</button>
       <button class="nav-item" data-section="leaderboard"><i class="fas fa-trophy"></i> Leaderboard</button>
       <button class="nav-item" data-section="announce"><i class="fas fa-bullhorn"></i> Announcements</button>
       <button class="nav-item" data-section="notifications"><i class="fas fa-bell"></i> Push Notifications</button>
@@ -411,6 +412,69 @@
           <select class="filter-select" id="q-diff-filter" style="min-width:120px"><option value="all">All Difficulty</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option><option value="expert">Expert</option></select>
         </div>
         <div class="card"><div class="card-header"><div class="card-title">Questions <span id="q-count" style="color:var(--text-2);font-weight:500;font-size:13px"></span></div></div><div class="table-wrap"><table><thead><tr><th>Question</th><th>Category</th><th>Difficulty</th><th>Verse</th><th>Status</th><th>Actions</th></tr></thead><tbody id="questions-tbody"><tr><td colspan="6" style="text-align:center;padding:28px;color:var(--text-2)">Loading…</td></tr></tbody></table></div></div>
+      </section>
+
+      <!-- LIBRARY BOOKS (PDF Upload & Manager) -->
+      <section id="section-library" class="section">
+        <div class="page-header">
+          <div><div class="page-title">Library Books</div><div class="page-sub">Upload Christian PDF books and publish them to the Library (Spark-compatible)</div></div>
+          <button class="btn btn-sm btn-ghost" id="refresh-library-btn"><i class="fas fa-sync-alt"></i> Refresh</button>
+        </div>
+        <div class="card" style="margin-bottom:20px">
+          <div class="card-header">
+            <div>
+              <div class="card-title">📤 Upload & Publish Book (PDF or Text)</div>
+              <div class="card-sub">PDF text is extracted in your browser and saved directly to Firestore — no paid storage plan needed.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="form-group" style="margin-bottom:14px">
+              <label class="form-label">Select PDF File (.pdf)</label>
+              <input type="file" class="form-control" id="lib-pdf-input" accept="application/pdf,.pdf"/>
+              <div id="lib-pdf-status" style="font-size:12px;color:var(--text-2);margin-top:6px">Choose a PDF to extract chapters automatically, or enter chapters manually below.</div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">Book Title *</label><input class="form-control" id="lib-title" placeholder="e.g. The Practice of the Presence of God"/></div>
+              <div class="form-group"><label class="form-label">Author *</label><input class="form-control" id="lib-author" placeholder="e.g. Brother Lawrence"/></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">Categories (comma-separated)</label><input class="form-control" id="lib-categories" value="Faith, Prayer, Christian living"/></div>
+              <div class="form-group">
+                <label class="form-label">Rights Status *</label>
+                <select class="form-control" id="lib-rights">
+                  <option value="public_domain">Public Domain</option>
+                  <option value="licensed">Licensed / Author Permission</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group"><label class="form-label">About / Summary</label><textarea class="form-control" id="lib-about" rows="2" placeholder="Short description shown on the book page…"></textarea></div>
+            <div class="form-row" style="margin-bottom:12px">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600">
+                <input type="checkbox" id="lib-approved" checked/> Publish immediately (Approved)
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600">
+                <input type="checkbox" id="lib-botw"/> Feature as Book of the Week
+              </label>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Extracted Chapters Preview (<span id="lib-ch-count">0</span> chapters)</label>
+              <textarea class="form-control" id="lib-chapters-preview" rows="5" placeholder="Chapters appear here after selecting a PDF (or paste plain text — separate chapters with === Chapter Title === on its own line)."></textarea>
+            </div>
+            <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:10px">
+              <button type="button" class="btn btn-ghost btn-sm" id="lib-clear-btn">Clear</button>
+              <button type="button" class="btn btn-primary" id="lib-save-btn"><i class="fas fa-upload"></i> Save & Publish Book</button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">📚 Published & Draft Books (<span id="lib-total-count">0</span>)</div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Title</th><th>Author</th><th>Chapters</th><th>Rights</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody id="library-tbody"><tr><td colspan="6" style="text-align:center;padding:28px;color:var(--text-2)">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
       </section>
 
       <!-- LEADERBOARD -->

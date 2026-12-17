@@ -14,8 +14,9 @@ service-account*.json
 *firebase-adminsdk*.json
 *.pem
 
-# Local Codespaces batch archive folder
+# Local Codespaces batch archive & backup folders
 Downloads/
+backups/
  
 # Firebase
 .firebase/

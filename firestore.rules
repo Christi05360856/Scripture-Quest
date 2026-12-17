@@ -124,12 +124,17 @@ service cloud.firestore {
     }
 
     match /libraryContent/{bookId} {
-      allow read, write: if isAdmin();
+      allow read: if isAdmin() || (
+        isAuth() &&
+        exists(/databases/$(database)/documents/libraryBooks/$(bookId)) &&
+        get(/databases/$(database)/documents/libraryBooks/$(bookId)).data.isApproved == true &&
+        get(/databases/$(database)/documents/libraryBooks/$(bookId)).data.rightsStatus in ['public_domain', 'licensed']
+      );
+      allow write: if isAdmin();
     }
 
     match /userLibrary/{uid} {
-      allow read:  if isOwner(uid) || isAdmin();
-      allow write: if isAdmin();
+      allow read, write: if isOwner(uid) || isAdmin();
     }
 
     // ── FRIENDSHIPS (server-authoritative transitions only) ──
