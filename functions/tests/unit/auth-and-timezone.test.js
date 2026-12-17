@@ -6,8 +6,11 @@ const admin = require('firebase-admin');
 
 test('functions entry initializes exactly one central Firebase Admin app before module exports', () => {
   const entry = require('../../lib/index.js');
+  const { admin: exportedAdmin } = require('../../lib/firebaseAdmin.js');
 
   assert.equal(admin.apps.length, 1);
+  assert.equal(typeof exportedAdmin.firestore.FieldValue.serverTimestamp, 'function');
+  assert.equal(typeof exportedAdmin.firestore.Timestamp.fromMillis, 'function');
   assert.equal(typeof entry.initialiseUserProfile, 'function');
   assert.equal(typeof entry.createQuizSession, 'function');
   assert.equal(typeof entry.submitQuizSession, 'function');

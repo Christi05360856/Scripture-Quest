@@ -5,7 +5,7 @@
 // Auth, or Messaging at module scope.
 // ============================================
 
-import * as admin from 'firebase-admin';
+import admin from 'firebase-admin';
 
 if (!admin.apps.length) {
   admin.initializeApp();
