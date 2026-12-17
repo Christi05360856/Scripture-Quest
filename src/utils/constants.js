@@ -60,6 +60,10 @@ export const FUNCTIONS = {
   GET_LIBRARY_BOOK_CONTENT:   'getLibraryBookContent',
   GET_USER_LIBRARY:           'getUserLibrary',
   UPDATE_USER_LIBRARY:        'updateUserLibrary',
+  GET_FRIENDS_SNAPSHOT:       'getFriendsSnapshot',
+  SEARCH_FRIENDS:             'searchFriends',
+  MATCH_CONTACTS:             'matchContacts',
+  FRIEND_ACTION:              'friendAction',
   CLAIM_REWARD:               'processRewardClaim',
   ARCHIVE_WEEK:               'archiveWeeklyLeaderboard',
   // ── New functions ──

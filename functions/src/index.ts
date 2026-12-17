@@ -13,6 +13,10 @@ export { getLibraryCatalogue,
          getLibraryBookContent }      from './library/catalogue';
 export { getUserLibrary,
          updateUserLibrary }          from './library/userLibrary';
+export { getFriendsSnapshot,
+         searchFriends,
+         matchContacts,
+         friendAction }               from './friends/friends';
 export { processRewardClaim }         from './rewards/processRewardClaim';
 export { archiveWeeklyLeaderboard }   from './leaderboard/archiveWeeklyLeaderboard';
 export {
