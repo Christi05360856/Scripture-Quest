@@ -477,7 +477,8 @@ export async function recordResult(session, answers, { now = Date.now() } = {}) 
           checkpoint,
           questionIds: s.keys,
           answers: s.answers,
-          mode: 'due'
+          mode: 'due',
+          isMixed: Object.keys(session.units || {}).length > 1
         });
       }
 

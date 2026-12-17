@@ -98,3 +98,18 @@ This runbook reflects the hardened `v2.0-development` implementation. Commands a
 * **Production Monitoring:**
   * Check Cloud Functions logs (`npm --prefix functions run logs`) for `HttpsError` spikes (`permission-denied`, `failed-precondition`, `deadline-exceeded`).
   * Monitor GitHub Actions `Build, Test & KJV Validation` (`ci.yml`) and scheduled notification workflows.
+
+---
+
+## 7. Required GitHub Branch Protection Settings (Before Release)
+
+Configure these rules in **GitHub → Settings → Branches → Branch protection rules** for **`main`** (and **`v2.0-development`**):
+
+1. **Require a pull request before merging:** Enabled (require at least `1` approval; **Dismiss stale pull request approvals when new commits are pushed**).
+2. **Require status checks to pass before merging:** Enabled (**Require branches to be up to date before merging**), requiring both CI jobs from `.github/workflows/ci.yml`:
+   * `Build, Test & KJV Validation`
+   * `Firebase Emulator Suite`
+3. **Require conversation resolution before merging:** Enabled.
+4. **Do not allow bypassing the above settings** (recommended for `main`).
+5. **Block force pushes & deletions:** Restrict force pushes and branch deletions on both `main` and `v2.0-development`.
+

@@ -38,3 +38,33 @@ jobs:
 
       - name: Build and unit-test Cloud Functions
         run: npm --prefix functions test
+
+  emulator-suite:
+    name: Firebase Emulator Suite
+    runs-on: ubuntu-latest
+    needs: verify
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Setup Java 21 (for Firestore Emulator)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install Cloud Functions dependencies
+        run: npm --prefix functions ci
+
+      - name: Run Auth, Firestore Rules & Functions Emulator Tests
+        run: npx --yes firebase-tools emulators:exec --project system-overhaul --only auth,firestore,functions "npm --prefix functions run test:emulator"

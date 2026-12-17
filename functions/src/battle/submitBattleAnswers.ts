@@ -78,18 +78,33 @@ export const submitBattleAnswers = functions.https.onCall(
           throw new functions.https.HttpsError('permission-denied', 'You are not a participant in this match.');
         }
 
-        const rawQuestions: Array<{ correctAnswer?: number; options?: string[] }> = Array.isArray(match.questions)
+        const rawQuestions: Array<{ options?: string[] }> = Array.isArray(match.questions)
           ? match.questions
           : [];
         const secretAnswers: Array<{ correctAnswer?: number }> = secretSnap.exists && Array.isArray(secretSnap.data()?.answers)
           ? secretSnap.data()!.answers
           : [];
-        const questions = rawQuestions.map((q, idx) => ({
-          ...q,
-          correctAnswer: typeof secretAnswers[idx]?.correctAnswer === 'number'
-            ? secretAnswers[idx].correctAnswer
-            : q.correctAnswer
-        }));
+
+        if (!secretSnap.exists || secretAnswers.length !== rawQuestions.length || rawQuestions.length === 0) {
+          throw new functions.https.HttpsError(
+            'failed-precondition',
+            'Match answer key is missing or invalid.'
+          );
+        }
+
+        const questions = rawQuestions.map((q, idx) => {
+          const ans = secretAnswers[idx]?.correctAnswer;
+          if (typeof ans !== 'number' || !Number.isInteger(ans)) {
+            throw new functions.https.HttpsError(
+              'failed-precondition',
+              'Match answer key is corrupted.'
+            );
+          }
+          return {
+            options: Array.isArray(q?.options) ? q.options : [],
+            correctAnswer: ans
+          };
+        });
 
         if (match.status === 'completed') {
           return {

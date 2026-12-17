@@ -11,12 +11,29 @@
 // appears in this file or anywhere in the repo.
 // ============================================
 
-const admin = require('firebase-admin');
+const path = require('node:path');
 
-function initFirebaseAdmin() {
+let admin;
+try {
+  admin = require('firebase-admin');
+} catch {
+  admin = require(path.join(__dirname, '../functions/node_modules/firebase-admin'));
+}
+
+function initFirebaseAdmin({ projectId } = {}) {
   if (admin.apps.length) return admin; // already initialized
 
+  const emulatorHost = String(process.env.FIRESTORE_EMULATOR_HOST || '').trim();
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
+
+  if (!raw && emulatorHost) {
+    const resolvedProject = String(
+      projectId || process.env.FIREBASE_PROJECT_ID || process.env.GCLOUD_PROJECT || 'system-overhaul'
+    ).trim();
+    admin.initializeApp({ projectId: resolvedProject });
+    return admin;
+  }
+
   if (!raw) {
     throw new Error(
       'FIREBASE_SERVICE_ACCOUNT environment variable is not set. ' +

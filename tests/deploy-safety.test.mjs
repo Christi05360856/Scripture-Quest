@@ -15,10 +15,11 @@ test('Firebase project targeting is explicitly pinned to system-overhaul', () =>
   assert.match(fnPkg.scripts.logs, /--project\s+system-overhaul/);
 });
 
-test('CI workflow covers build, root tests, functions tests, and KJV validation', () => {
+test('CI workflow covers build, root tests, functions tests, KJV validation, and Firebase Emulator suite', () => {
   const ci = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8');
   assert.match(ci, /node scripts\/validate-kjv\.mjs/);
   assert.match(ci, /npm test/);
   assert.match(ci, /npm run build/);
   assert.match(ci, /npm --prefix functions test/);
+  assert.match(ci, /emulators:exec --project system-overhaul --only auth,firestore,functions/);
 });

@@ -64,10 +64,24 @@ export function assertMigrationProjectSafe({
   }
 }
 
+function resolveManifestOut(argv = process.argv) {
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg.startsWith('--manifest-out=')) {
+      return arg.slice('--manifest-out='.length).trim();
+    }
+    if (arg === '--manifest-out' && argv[i + 1]) {
+      return String(argv[i + 1]).trim();
+    }
+  }
+  return '';
+}
+
 async function main() {
   const apply = process.argv.includes('--apply');
   const allowNonProd = process.argv.includes('--allow-non-prod-project');
   const targetProject = resolveMigrationTargetProject();
+  const manifestOut = resolveManifestOut();
   assertMigrationProjectSafe({ apply, targetProject, allowNonProd });
 
   const { summary, approved } = await runQuestionQaAudit(ROOT);
@@ -95,7 +109,7 @@ async function main() {
     assertMigrationProjectSafe({ apply, targetProject, serviceAccountProjectId: saProjectId, allowNonProd });
 
     const { initFirebaseAdmin } = require('./firebaseAdmin.js');
-    const admin = initFirebaseAdmin();
+    const admin = initFirebaseAdmin({ projectId: targetProject });
     const db = admin.firestore();
     const now = admin.firestore.FieldValue.serverTimestamp();
 
@@ -134,12 +148,14 @@ async function main() {
     }
   };
 
+  const outPath = manifestOut || join(REPORTS_DIR, 'question-migration-manifest.json');
+  await mkdir(dirname(outPath), { recursive: true });
   await writeFile(
-    join(REPORTS_DIR, 'question-migration-manifest.json'),
+    outPath,
     JSON.stringify(manifest, null, 2),
     'utf8'
   );
-  console.log('[Migrate] Manifest written to reports/question-migration-manifest.json');
+  console.log(`[Migrate] Manifest written to ${outPath}`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

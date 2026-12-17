@@ -21,12 +21,17 @@ import {
   evaluateBookJourney
 } from './reviewSchedule';
 
+const SCHEDULED_REVIEW_SIZE = 5;
+const MIXED_REVIEW_PER_UNIT = 3;
+const PRACTICE_MAX_SIZE = 8;
+
 interface SubmitReviewInput {
   bookId: unknown;
   checkpoint: unknown;
   questionIds: unknown;
   answers: unknown;
   mode?: unknown;
+  isMixed?: unknown;
 }
 
 export const getDueReviews = functions.https.onCall(async (_data, context) => {
@@ -89,18 +94,48 @@ export const submitReview = functions.https.onCall(
     }
 
     try {
-      // Load canonical Learn Review questions from Firestore
-      const questionDocs: Array<{ id: string; correctAnswer: number; options: string[] }> = [];
-      const byId = new Map<string, any>();
+      // Load canonical Learn Review pool for this book to validate exact question count & eligibility
+      const poolSnap = await db
+        .collection('questions')
+        .where('bookId', '==', bookId)
+        .where('usage', '==', 'learn_review')
+        .where('status', '==', 'approved')
+        .get();
 
-      for (let i = 0; i < questionIds.length; i += 30) {
-        const snap = await db
-          .collection('questions')
-          .where(admin.firestore.FieldPath.documentId(), 'in', questionIds.slice(i, i + 30))
-          .get();
-        snap.forEach((d) => byId.set(d.id, { id: d.id, ...d.data() }));
+      const byId = new Map<string, any>();
+      poolSnap.forEach((d) => byId.set(d.id, { id: d.id, ...d.data() }));
+      const bookPoolSize = byId.size;
+
+      if (bookPoolSize === 0) {
+        throw new functions.https.HttpsError(
+          'failed-precondition',
+          `No approved Learn Review questions exist for ${bookId}.`
+        );
       }
 
+      if (mode === 'due') {
+        const expectedSingle = Math.min(SCHEDULED_REVIEW_SIZE, bookPoolSize);
+        const expectedMixed = Math.min(MIXED_REVIEW_PER_UNIT, bookPoolSize);
+        const allowedCounts = data?.isMixed === true
+          ? new Set([expectedMixed])
+          : new Set([expectedSingle, expectedMixed]);
+        if (!allowedCounts.has(questionIds.length)) {
+          throw new functions.https.HttpsError(
+            'invalid-argument',
+            `Scheduled Learn Review for ${bookId} requires ${[...allowedCounts].join(' or ')} questions.`
+          );
+        }
+      } else {
+        const maxPractice = Math.min(PRACTICE_MAX_SIZE, bookPoolSize);
+        if (questionIds.length > maxPractice) {
+          throw new functions.https.HttpsError(
+            'invalid-argument',
+            `Practice review for ${bookId} cannot exceed ${maxPractice} questions.`
+          );
+        }
+      }
+
+      const questionDocs: Array<{ id: string; correctAnswer: number; options: string[] }> = [];
       for (const qid of questionIds) {
         const q = byId.get(qid);
         if (!q || q.status !== 'approved' || q.usage !== 'learn_review' || q.bookId !== bookId) {
@@ -116,10 +151,34 @@ export const submitReview = functions.https.onCall(
         });
       }
 
+      // Strict answer validation: valid integer keys 0..N-1, valid option bounds, all questions answered
+      const answerEntries = Object.entries(rawAnswers as Record<string, unknown>);
+      const sanitizedAnswers: Record<string, number> = {};
+      for (const [key, val] of answerEntries) {
+        if (!/^\d+$/.test(key)) {
+          throw new functions.https.HttpsError('invalid-argument', `Invalid answer index: ${key}`);
+        }
+        const idx = Number(key);
+        if (!Number.isInteger(idx) || idx < 0 || idx >= questionDocs.length) {
+          throw new functions.https.HttpsError('invalid-argument', `Answer index out of bounds: ${key}`);
+        }
+        const optLen = questionDocs[idx].options.length;
+        if (typeof val !== 'number' || !Number.isInteger(val) || val < 0 || val >= optLen) {
+          throw new functions.https.HttpsError('invalid-argument', `Invalid option index for question ${key}`);
+        }
+        sanitizedAnswers[key] = val;
+      }
+
+      if (Object.keys(sanitizedAnswers).length !== questionDocs.length) {
+        throw new functions.https.HttpsError(
+          'invalid-argument',
+          'All review questions must be answered before submitting.'
+        );
+      }
+
       let correct = 0;
       questionDocs.forEach((q, idx) => {
-        const chosen = (rawAnswers as Record<string, unknown>)[String(idx)];
-        if (typeof chosen === 'number' && Number.isInteger(chosen) && chosen === q.correctAnswer) {
+        if (sanitizedAnswers[String(idx)] === q.correctAnswer) {
           correct += 1;
         }
       });

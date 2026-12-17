@@ -41,4 +41,6 @@ test('matchLifecycle isolates correctAnswer in matchSecrets and submitBattleAnsw
   assert.doesNotMatch(publicMapBlock[0], /correctAnswer/);
   assert.match(submitSrc, /collection\('matchSecrets'\)\.doc\(matchId\)/);
   assert.match(submitSrc, /BATTLE_EXPIRY_GRACE_MS/);
+  assert.doesNotMatch(submitSrc, /:\s*q\.correctAnswer/);
+  assert.match(submitSrc, /Match answer key is missing or invalid/);
 });

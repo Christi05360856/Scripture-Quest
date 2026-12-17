@@ -103,7 +103,9 @@ test('learn progress stamps startedAtMs server-side and submitReview enforces bo
   const reviewsSrc = fs.readFileSync(path.join(__dirname, '../../src/learn/reviews.ts'), 'utf8');
 
   assert.match(progressSrc, /const startedAtMs = nowMs;/);
-  assert.doesNotMatch(progressSrc, /payload\.journeyStarts\?\.\[bookId\]/);
+  assert.doesNotMatch(progressSrc, /payload\.journeyStarts/);
   assert.match(reviewsSrc, /new Set\(questionIds\)\.size !== questionIds\.length/);
   assert.match(reviewsSrc, /q\.bookId !== bookId/);
+  assert.match(reviewsSrc, /SCHEDULED_REVIEW_SIZE\s*=\s*5/);
+  assert.match(reviewsSrc, /All review questions must be answered before submitting/);
 });

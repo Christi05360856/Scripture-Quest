@@ -137,13 +137,15 @@ export const saveLearningProgress = functions.https.onCall(
           nextSize = payload.size as string;
         }
 
-        // 5. Book journeys (anchor Day 7 / Day 30 to first start of each individual book in Learn)
+        // 5. Book journeys (anchor Day 7 / Day 30 ONLY on a validated server-side start event:
+        //    at least one valid chapter read in `nextRead[bookId]` or a valid `nextLast` chapter)
         const nextJourneys: Record<string, any> = { ...(existing.journeys || {}) };
-        const candidateBookIds = new Set<string>([
-          ...(payload.journeyStarts ? Object.keys(payload.journeyStarts) : []),
-          ...Object.keys(nextRead).filter((b) => (nextRead[b] || []).length > 0)
-        ]);
-        if (nextLast?.book) candidateBookIds.add(nextLast.book);
+        const candidateBookIds = new Set<string>(
+          Object.keys(nextRead).filter((b) => Array.isArray(nextRead[b]) && nextRead[b].length > 0)
+        );
+        if (nextLast && isValidBookChapter(nextLast.book, nextLast.chapter)) {
+          candidateBookIds.add(nextLast.book);
+        }
 
         for (const bookId of candidateBookIds) {
           if (!BOOK_CHAPTER_COUNTS[bookId]) continue;
@@ -152,7 +154,7 @@ export const saveLearningProgress = functions.https.onCall(
             // Canonical anchor already established; never overwrite
             continue;
           }
-          // Server-authoritative journey start timestamp: never accept backdated client timestamps
+          // Server-authoritative journey start timestamp: never accept client-supplied timestamps
           const startedAtMs = nowMs;
           const { day7DueAtMs, day30DueAtMs } = computeCheckpointDueDates(startedAtMs);
           nextJourneys[bookId] = {
