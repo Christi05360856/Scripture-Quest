@@ -28,6 +28,7 @@ export {
 } from './notifications/scheduler';
 
 // — Battle functions —
+export { submitBattleAnswers }        from './battle/submitBattleAnswers';
 export { sendChallengeNotification }  from './battle/sendChallengeNotification';
 export { onMatchUpdate }              from './battle/onMatchUpdate';
 export { completeBattle }             from './battle/completeBattle';

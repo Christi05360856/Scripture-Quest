@@ -8,8 +8,12 @@
 import { doc, collection, addDoc, getDoc, updateDoc,
          query, where, getDocs, onSnapshot,
          serverTimestamp, Timestamp } from 'firebase/firestore';
-import { db, auth }    from '../firebase/config.js';
+import { httpsCallable } from 'firebase/functions';
+import { db, auth, functions } from '../firebase/config.js';
 import { getCurrentWeekId } from '../utils/week.js';
+import { FUNCTIONS } from '../utils/constants.js';
+
+const _submitBattleAnswers = httpsCallable(functions, FUNCTIONS.SUBMIT_BATTLE_ANSWERS);
 
 const CHALLENGE_TTL_MS = 2 * 3600000;
 
@@ -78,75 +82,13 @@ export async function acceptChallenge(matchId) {
 }
 
 // ============================================
-// SUBMIT — Pure Firestore, NO Cloud Function.
-// Second player to submit closes the match.
+// SUBMIT — Server-authoritative via submitBattleAnswers Cloud Function.
 // ============================================
 export async function submitBattleAnswers(matchId, userAnswers) {
   const user = auth.currentUser;
   if (!user) throw new Error('Not logged in.');
-
-  const matchRef  = doc(db, 'matches', matchId);
-  const matchSnap = await getDoc(matchRef);
-  if (!matchSnap.exists()) throw new Error('Match not found.');
-
-  const match     = matchSnap.data();
-  const isCreator = match.creatorId === user.uid;
-  const questions = match.questions || [];
-
-  // Already completed — return cached result
-  if (match.status === 'completed') {
-    return {
-      score:          isCreator ? match.creatorScore : match.opponentScore,
-      percentage:     isCreator ? match.creatorPct   : match.opponentPct,
-      totalQuestions: questions.length,
-      bothDone:       true, matchId, alreadyCompleted: true
-    };
-  }
-
-  // Score locally
-  let score = 0;
-  questions.forEach((q, i) => { if (userAnswers[i] === q.correctAnswer) score++; });
-  const pct = questions.length > 0 ? Math.round((score / questions.length) * 100) : 0;
-
-  // Step 1: Write own score AND done flag together
-  const updates = isCreator
-    ? { creatorAnswers: userAnswers, creatorScore: score, creatorPct: pct, creatorDone: true, creatorDoneAt: serverTimestamp() }
-    : { opponentAnswers: userAnswers, opponentScore: score, opponentPct: pct, opponentDone: true, opponentDoneAt: serverTimestamp() };
-  await updateDoc(matchRef, updates);
-
-  // Step 2: Re-read to check if both are done.
-  // Only the SECOND player to submit will see bothDone=true
-  // and close the match. The first player goes to waiting.
-  const updatedSnap = await getDoc(matchRef);
-  const updated     = updatedSnap.data();
-  const bothDone    = updated.creatorDone && updated.opponentDone;
-
-  if (bothDone) {
-    // Compute winner and close match
-    const creatorPct  = updated.creatorPct  ?? 0;
-    const opponentPct = updated.opponentPct ?? 0;
-    let winnerId;
-    if (creatorPct > opponentPct)      winnerId = updated.creatorId;
-    else if (opponentPct > creatorPct) winnerId = updated.opponentId;
-    else                               winnerId = 'draw';
-
-    await updateDoc(matchRef, {
-      status: 'completed',
-      winnerId,
-      completedAt: serverTimestamp()
-    });
-
-    return {
-      score, percentage: pct, totalQuestions: questions.length,
-      bothDone: true, matchId
-    };
-  }
-
-  // Not both done yet — caller will wait for onSnapshot
-  return {
-    score, percentage: pct, totalQuestions: questions.length,
-    bothDone: false, matchId
-  };
+  const res = await _submitBattleAnswers({ matchId, answers: userAnswers });
+  return res.data;
 }
 
 export async function getMatchResult(matchId) {

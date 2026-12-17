@@ -36,6 +36,19 @@ export const sendChallengeNotification = functions.https.onCall(async (data, con
   log('sendChallengeNotification', 'Sending', { from: uid, to: targetUid, challengeCode });
 
   try {
+    // Verify target user exists & is not banned, and caller actually owns the match
+    const [targetSnap, matchSnap] = await Promise.all([
+      db.collection('users').doc(targetUid).get(),
+      db.collection('matches').doc(matchId).get()
+    ]);
+
+    if (!targetSnap.exists || targetSnap.data()?.isBanned === true || targetSnap.data()?.deleted === true) {
+      throw new functions.https.HttpsError('not-found', 'Target user is not available.');
+    }
+    if (!matchSnap.exists || matchSnap.data()?.creatorId !== uid) {
+      throw new functions.https.HttpsError('permission-denied', 'Invalid match ownership.');
+    }
+
     // Get target user's push tokens
     const tokenDoc = await db.collection('userPushTokens').doc(targetUid).get();
     if (!tokenDoc.exists) {

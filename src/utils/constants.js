@@ -67,6 +67,7 @@ export const FUNCTIONS = {
   CLAIM_REWARD:               'processRewardClaim',
   ARCHIVE_WEEK:               'archiveWeeklyLeaderboard',
   // ── New functions ──
+  SUBMIT_BATTLE_ANSWERS:      'submitBattleAnswers',
   COMPLETE_BATTLE:            'completeBattle',
   SEND_CHALLENGE_NOTIFICATION:'sendChallengeNotification'
 };
