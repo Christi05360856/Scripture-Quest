@@ -7,6 +7,7 @@
 // ============================================
 
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
+import { signInWithEmailAndPassword } from 'firebase/auth';
 import { db, auth } from '../firebase/config.js';
 
 const DEFAULT_MSG =
@@ -47,7 +48,9 @@ export function applyMaintenanceOverlay(cfg = _latest) {
     const msgEl = existing.querySelector('#sq-maint-msg');
     if (msgEl) msgEl.textContent = msg;
     const signOutBtn = existing.querySelector('#sq-maint-signout');
-    if (signOutBtn) signOutBtn.style.display = signedIn ? '' : 'none';
+    if (signOutBtn) signOutBtn.style.display = signedIn ? 'inline-flex' : 'none';
+    const qaWrap = existing.querySelector('#sq-maint-qa-wrap');
+    if (qaWrap) qaWrap.style.display = signedIn ? 'none' : 'block';
     return true;
   }
 
@@ -75,12 +78,50 @@ export function applyMaintenanceOverlay(cfg = _latest) {
       <button type="button" id="sq-maint-signout" style="display:${signedIn ? 'inline-flex' : 'none'};align-items:center;justify-content:center;padding:10px 18px;border-radius:10px;border:1px solid rgba(255,255,255,0.22);background:transparent;color:#f8fafc;font-weight:600;font-size:14px;cursor:pointer">
         Sign Out
       </button>
+      <div id="sq-maint-qa-wrap" style="display:${signedIn ? 'none' : 'block'};margin-top:8px">
+        <button type="button" id="sq-maint-qa-toggle" style="background:none;border:none;color:#94a3b8;font-size:12px;text-decoration:underline;cursor:pointer">
+          QA Tester Sign In
+        </button>
+        <form id="sq-maint-qa-form" style="display:none;margin-top:14px;text-align:left;gap:8px;flex-direction:column">
+          <input type="email" id="sq-maint-email" required placeholder="QA account email" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:rgba(15,23,42,0.7);color:#f8fafc;font-size:14px"/>
+          <input type="password" id="sq-maint-pass" required placeholder="Password" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:rgba(15,23,42,0.7);color:#f8fafc;font-size:14px"/>
+          <div id="sq-maint-qa-err" style="font-size:12px;color:#fca5a5;min-height:16px"></div>
+          <button type="submit" id="sq-maint-qa-submit" style="padding:10px 14px;border-radius:10px;border:none;background:#6c74e8;color:#fff;font-weight:700;font-size:14px;cursor:pointer">
+            Sign In to QA Account
+          </button>
+        </form>
+      </div>
     </div>
   `;
 
   document.body.appendChild(overlay);
   overlay.querySelector('#sq-maint-signout')?.addEventListener('click', () => {
     window.sqSignOut?.();
+  });
+  overlay.querySelector('#sq-maint-qa-toggle')?.addEventListener('click', () => {
+    const form = overlay.querySelector('#sq-maint-qa-form');
+    if (form) form.style.display = form.style.display === 'none' ? 'flex' : 'none';
+  });
+  overlay.querySelector('#sq-maint-qa-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = overlay.querySelector('#sq-maint-email')?.value?.trim() || '';
+    const pass = overlay.querySelector('#sq-maint-pass')?.value || '';
+    const errEl = overlay.querySelector('#sq-maint-qa-err');
+    const subBtn = overlay.querySelector('#sq-maint-qa-submit');
+    if (errEl) errEl.textContent = '';
+    if (subBtn) { subBtn.disabled = true; subBtn.textContent = 'Signing in…'; }
+    try {
+      const cred = await signInWithEmailAndPassword(auth, email, pass);
+      if (!isBypassedForCurrentUser(_latest)) {
+        if (errEl) errEl.textContent = `Signed in (${cred.user.uid}), but this UID is not in QA Test Account UIDs.`;
+      } else {
+        applyMaintenanceOverlay(_latest);
+      }
+    } catch (err) {
+      if (errEl) errEl.textContent = err?.message || 'Sign-in failed.';
+    } finally {
+      if (subBtn) { subBtn.disabled = false; subBtn.textContent = 'Sign In to QA Account'; }
+    }
   });
   return true;
 }
