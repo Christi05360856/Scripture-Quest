@@ -6,10 +6,10 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-test('firestore.rules forbids participants from editing match scores, done flags, or winnerId', () => {
+test('firestore.rules forbids clients from creating or editing matches and protects matchSecrets', () => {
   const rules = readFileSync(join(ROOT, 'firestore.rules'), 'utf8');
-  assert.match(rules, /'creatorScore', 'creatorPct', 'creatorDone'/);
-  assert.match(rules, /'opponentScore', 'opponentPct', 'opponentDone'/);
+  assert.match(rules, /match \/matches\/\{matchId\}[\s\S]*?allow create, update, delete: if isAdmin\(\);/);
+  assert.match(rules, /match \/matchSecrets\/\{matchId\}[\s\S]*?allow read, write: if false;/);
 });
 
 test('match.service.js delegates battle scoring to submitBattleAnswers callable', () => {

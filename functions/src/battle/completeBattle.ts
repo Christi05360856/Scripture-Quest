@@ -25,6 +25,9 @@ export const completeBattle = functions.https.onCall(async (data, context) => {
       }
 
       const match = snap.data()!;
+      if (match.creatorId !== uid && match.opponentId !== uid) {
+        throw new functions.https.HttpsError('permission-denied', 'You are not a participant in this match.');
+      }
 
       if (match.status === 'completed') {
         return { alreadyCompleted: true, winnerId: match.winnerId };

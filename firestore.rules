@@ -254,27 +254,31 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // ── MATCHES (server-authoritative scoring & completion) ──
+    // ── MATCHES (server-authoritative creation, join, scoring & completion) ──
     match /matches/{matchId} {
-      allow read: if isAuth() || isAdmin();
-
-      allow create: if isAuth() &&
-        request.resource.data.creatorId == request.auth.uid &&
-        request.resource.data.status in ['waiting', 'pending'] &&
-        !('winnerId' in request.resource.data && request.resource.data.winnerId != null) &&
-        !('completedAt' in request.resource.data);
-
-      allow update: if isAdmin() || (
-        isAuth() &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-          'winnerId', 'completedAt', 'creatorId',
-          'creatorScore', 'creatorPct', 'creatorDone', 'creatorDoneAt', 'creatorAnswers',
-          'opponentScore', 'opponentPct', 'opponentDone', 'opponentDoneAt', 'opponentAnswers'
-        ]) &&
-        (isCreatorMatchUpdate() || isOpponentMatchUpdate())
+      allow read: if isAdmin() || (
+        isAuth() && (
+          resource.data.creatorId == request.auth.uid ||
+          resource.data.opponentId == request.auth.uid
+        )
       );
+      allow create, update, delete: if isAdmin();
+    }
 
-      allow delete: if isAdmin();
+    // ── MATCH SECRETS (answer keys — strictly server/Admin SDK only) ──
+    match /matchSecrets/{matchId} {
+      allow read, write: if false;
+    }
+
+    // ── PENDING PUSHES (queued by authenticated clients; dispatched by server/workflow) ──
+    match /pendingPushes/{pushId} {
+      allow read, update, delete: if isAdmin();
+      allow create: if isAuth()
+        && request.resource.data.sent == false
+        && request.resource.data.uid is string
+        && request.resource.data.title is string
+        && request.resource.data.body is string
+        && request.resource.data.keys().hasOnly(['uid', 'title', 'body', 'data', 'createdAt', 'sent']);
     }
 
     // ── PRESENCE ──
@@ -283,19 +287,10 @@ service cloud.firestore {
       allow write: if isOwner(uid);
     }
 
-    // ── INCOMING CHALLENGES ──
+    // ── INCOMING CHALLENGES (server-created; target user can read/clear) ──
     match /incomingChallenges/{targetUid} {
       allow read, delete: if isOwner(targetUid);
-      allow create, update: if isAuth()
-        && request.auth.uid != targetUid
-        && request.resource.data.challengerId == request.auth.uid
-        && request.resource.data.targetUid == targetUid
-        && request.resource.data.status == 'pending'
-        && request.resource.data.keys().hasOnly([
-          'matchId', 'code', 'challengerId', 'challengerName',
-          'challengerAvatar', 'targetUid', 'targetName',
-          'expiresAt', 'createdAt', 'status'
-        ]);
+      allow create, update: if isAdmin();
     }
 
     // ── DEFAULT DENY ──

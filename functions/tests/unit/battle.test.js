@@ -30,3 +30,15 @@ test('submitBattleAnswers uses a Firestore transaction and sendChallengeNotifica
   assert.match(battleSrc, /db\.runTransaction/);
   assert.match(notifSrc, /matchSnap\.data\(\)\?\.creatorId !== uid/);
 });
+
+test('matchLifecycle isolates correctAnswer in matchSecrets and submitBattleAnswers checks expiresAt', () => {
+  const lifecycleSrc = fs.readFileSync(path.join(__dirname, '../../src/battle/matchLifecycle.ts'), 'utf8');
+  const submitSrc = fs.readFileSync(path.join(__dirname, '../../src/battle/submitBattleAnswers.ts'), 'utf8');
+
+  assert.match(lifecycleSrc, /collection\('matchSecrets'\)\.doc/);
+  const publicMapBlock = lifecycleSrc.match(/const publicQuestions[\s\S]*?const secretAnswers/);
+  assert.ok(publicMapBlock, 'Expected publicQuestions mapping block');
+  assert.doesNotMatch(publicMapBlock[0], /correctAnswer/);
+  assert.match(submitSrc, /collection\('matchSecrets'\)\.doc\(matchId\)/);
+  assert.match(submitSrc, /BATTLE_EXPIRY_GRACE_MS/);
+});

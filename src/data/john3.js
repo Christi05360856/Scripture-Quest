@@ -72,7 +72,7 @@ export const john3 = {
         "id": "3JN-01-A-Q6",
         "difficultyLevel": "EXPERT",
         "questionType": "SEQUENCE",
-        "question": "What is the correct order of events in 3 John 1:1-15?",
+        "question": "What is the correct order of events in 3 John 1:1-14?",
         "options": [
           "Greeting to Gaius, prayer for health and prosperity, joy at walking in truth, commendation of Gaius' hospitality, criticism of Diotrephes, commendation of Demetrius, hope for face-to-face visit, closing greetings",
           "Prayer for health and prosperity, greeting to Gaius, criticism of Diotrephes, joy at walking in truth, commendation of Gaius' hospitality, commendation of Demetrius, hope for face-to-face visit, closing greetings",
@@ -80,7 +80,7 @@ export const john3 = {
           "Greeting to Gaius, prayer for health and prosperity, commendation of Demetrius, joy at walking in truth, commendation of Gaius' hospitality, criticism of Diotrephes, hope for face-to-face visit, closing greetings"
         ],
         "correctAnswer": 0,
-        "verseReference": "3 John 1:1-15"
+        "verseReference": "3 John 1:1-14"
       },
       {
         "id": "3JN-01-A-Q7",

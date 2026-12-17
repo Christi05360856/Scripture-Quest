@@ -7,10 +7,15 @@ functions/lib/
 dist/
 .vite/
  
-# Environment — NEVER commit
+# Environment & secrets — NEVER commit
 .env
-.env.local
-.env.production
+.env.*
+service-account*.json
+*firebase-adminsdk*.json
+*.pem
+
+# Local Codespaces batch archive folder
+Downloads/
  
 # Firebase
 .firebase/

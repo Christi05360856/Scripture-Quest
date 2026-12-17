@@ -130,8 +130,11 @@ export function syncStatsFromResult(r) {
   });
 }
 
-export async function submitAnswers(session) {
-  const res = isDemo() ? demoSubmit(session.answers) : await submitQuizSession(session.sessionId, session.answers);
+export async function submitAnswers(session, { timedOut = false } = {}) {
+  const snapshot = { ...(session.answers || {}) };
+  const res = isDemo()
+    ? demoSubmit(snapshot)
+    : await submitQuizSession(session.sessionId, snapshot, { timedOut });
   syncStatsFromResult(res);
   return res;
 }

@@ -81,6 +81,9 @@ export const submitReview = functions.https.onCall(
     if (!questionIds.length || questionIds.length > 20 || !questionIds.every((id) => typeof id === 'string' && id)) {
       throw new functions.https.HttpsError('invalid-argument', 'Valid questionIds array is required.');
     }
+    if (new Set(questionIds).size !== questionIds.length) {
+      throw new functions.https.HttpsError('invalid-argument', 'Duplicate questionIds are not allowed.');
+    }
     if (!rawAnswers || typeof rawAnswers !== 'object' || Array.isArray(rawAnswers)) {
       throw new functions.https.HttpsError('invalid-argument', 'answers must be an object.');
     }
@@ -100,10 +103,10 @@ export const submitReview = functions.https.onCall(
 
       for (const qid of questionIds) {
         const q = byId.get(qid);
-        if (!q || q.status !== 'approved' || q.usage !== 'learn_review') {
+        if (!q || q.status !== 'approved' || q.usage !== 'learn_review' || q.bookId !== bookId) {
           throw new functions.https.HttpsError(
             'failed-precondition',
-            `Question ${qid} is not eligible for Learn Review.`
+            `Question ${qid} is not eligible for Learn Review in ${bookId}.`
           );
         }
         questionDocs.push({

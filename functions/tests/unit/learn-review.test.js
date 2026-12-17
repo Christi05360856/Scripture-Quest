@@ -1,5 +1,7 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
@@ -94,4 +96,14 @@ test('book chapter validation accepts valid chapters and rejects invalid book/ch
   assert.equal(isValidBookChapter('jude', 1), true);
   assert.equal(isValidBookChapter('jude', 2), false);
   assert.equal(isValidBookChapter('fake-book', 1), false);
+});
+
+test('learn progress stamps startedAtMs server-side and submitReview enforces bookId & unique questionIds', () => {
+  const progressSrc = fs.readFileSync(path.join(__dirname, '../../src/learn/progress.ts'), 'utf8');
+  const reviewsSrc = fs.readFileSync(path.join(__dirname, '../../src/learn/reviews.ts'), 'utf8');
+
+  assert.match(progressSrc, /const startedAtMs = nowMs;/);
+  assert.doesNotMatch(progressSrc, /payload\.journeyStarts\?\.\[bookId\]/);
+  assert.match(reviewsSrc, /new Set\(questionIds\)\.size !== questionIds\.length/);
+  assert.match(reviewsSrc, /q\.bookId !== bookId/);
 });

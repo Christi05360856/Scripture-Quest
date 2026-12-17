@@ -79,12 +79,12 @@ export async function createQuizSession() {
  * Submit completed quiz to Cloud Function for server-side scoring.
  * Returns full result payload — no second Firestore read needed.
  */
-export async function submitQuizSession(sessionId, userAnswers) {
+export async function submitQuizSession(sessionId, userAnswers, { timedOut = false } = {}) {
   const user = auth.currentUser;
   if (!user) throw new Error('You must be logged in to submit a quiz');
 
   try {
-    const result = await _submitSession({ sessionId, answers: userAnswers });
+    const result = await _submitSession({ sessionId, answers: userAnswers, timedOut: Boolean(timedOut) });
     const payload = result.data;
 
     // Clear localStorage quiz state — quiz is done

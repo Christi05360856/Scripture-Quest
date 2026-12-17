@@ -28,6 +28,10 @@ export {
 } from './notifications/scheduler';
 
 // — Battle functions —
+export { createBattleMatch,
+         joinBattleMatch,
+         rejectBattleMatch,
+         rematchBattle }              from './battle/matchLifecycle';
 export { submitBattleAnswers }        from './battle/submitBattleAnswers';
 export { sendChallengeNotification }  from './battle/sendChallengeNotification';
 export { onMatchUpdate }              from './battle/onMatchUpdate';

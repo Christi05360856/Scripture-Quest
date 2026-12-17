@@ -110,25 +110,7 @@ async function handleCreateChallenge() {
   if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creating…'; }
 
   try {
-    // Questions are passed in by app.js via callbacks, or fetched from Firestore directly
-    let questions = [];
-    try {
-      const { collection, getDocs, query, where } = await import('firebase/firestore');
-      const { db } = await import('../firebase/config.js');
-      const snap = await getDocs(
-        query(collection(db, 'questions'), where('isActive', '==', true))
-      );
-      snap.forEach(d => questions.push({ id: d.id, ...d.data() }));
-    } catch (err) {
-      console.warn('[Challenge] Could not fetch questions from Firestore:', err.message);
-    }
-
-    if (questions.length < 15) {
-      showToast('Not enough questions available. Please try again later.', 'error');
-      return;
-    }
-
-    const result = await createChallenge(questions);
+    const result = await createChallenge();
     _currentMatchId = result.matchId;
 
     // Populate waiting panel
@@ -163,43 +145,35 @@ async function handleJoinByCode() {
   if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Joining…'; }
 
   try {
-    const match = await getChallengeByCode(rawCode);
-    if (!match) {
+    const joined = await getChallengeByCode(rawCode);
+    if (!joined || !joined.matchId) {
       showToast('Challenge not found. Check the code and try again.', 'error');
       return;
     }
 
-    if (match.status === 'completed') {
-      showToast('This challenge has already been completed.', 'error');
-      return;
-    }
-
-    if (match.creatorId === user.uid) {
-      // Rejoining own challenge — show waiting screen
-      _currentMatchId = match.matchId;
-      _renderWaitingPanel(match.code, match.matchId, match.expiresAt?.toMillis?.() || Date.now() + 7200000, true);
+    const match = joined.match || {};
+    if (joined.rejoined) {
+      _currentMatchId = joined.matchId;
+      _renderWaitingPanel(match.code, joined.matchId, match.expiresAtMs || Date.now() + 7200000, true);
       _showPanel('challenge-waiting-panel');
-      _subscribeToMatch(match.matchId, true, match.questions);
+      _subscribeToMatch(joined.matchId, true, joined.questions);
       return;
     }
 
-    // Accept the challenge
-    const accepted = await acceptChallenge(match.matchId);
-    _currentMatchId = match.matchId;
+    _currentMatchId = joined.matchId;
 
-        // Go straight to battle
-    const bp = await getBattlePage();
-    
+    // Go straight to battle
+    await getBattlePage();
+
     // FIX: Clean up any old battle state before starting new one
     const { destroyBattleScreen } = await import('./battle.page.js');
     destroyBattleScreen();
-    
+
     _callbacks.onStartBattle?.({
-      matchId:   accepted.matchId,
-      questions: accepted.questions,
+      matchId:   joined.matchId,
+      questions: joined.questions,
       match:     { ...match, status: 'active' }
     });
-    
 
   } catch (err) {
     showToast(err.message || 'Failed to join challenge', 'error');

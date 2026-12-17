@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-16T23:07:37.518Z",
+  "generatedAt": "2026-12-17T01:30:26.223Z",
   "summary": {
     "booksScanned": 66,
     "totalQuestions": 2681,
-    "approvedCount": 2300,
+    "approvedCount": 2302,
     "excludedCount": 379,
-    "reviewNeededCount": 2,
+    "reviewNeededCount": 0,
     "rejectedCount": 0,
     "duplicateIds": 0,
     "duplicateContent": 0,
@@ -13,7 +13,7 @@
     "invalidAnswerIndex": 0,
     "invalidDifficulty": 0,
     "unclassifiedType": 0,
-    "kjvReferenceFailures": 2,
+    "kjvReferenceFailures": 0,
     "modernTranslationMarkers": 0,
     "byQuestionType": {
       "HOW_MANY": 184,
@@ -33,11 +33,9 @@
       "EXPERT": 766
     },
     "byPool": {
-      "daily_quiz:approved": 1537,
-      "learn_review:approved": 763,
-      "excluded_exact_wording:excluded": 379,
-      "daily_quiz:review_needed": 1,
-      "learn_review:review_needed": 1
+      "daily_quiz:approved": 1538,
+      "learn_review:approved": 764,
+      "excluded_exact_wording:excluded": 379
     },
     "byBook": {
       "genesis": {
@@ -115,9 +113,9 @@
         "bookName": "Ruth",
         "sourcePath": "src/data/ruth.js",
         "total": 35,
-        "approved": 29,
+        "approved": 30,
         "excluded": 5,
-        "reviewNeeded": 1,
+        "reviewNeeded": 0,
         "rejected": 0
       },
       "1-samuel": {
@@ -675,9 +673,9 @@
         "bookName": "3 John",
         "sourcePath": "src/data/john3.js",
         "total": 7,
-        "approved": 5,
+        "approved": 6,
         "excluded": 1,
-        "reviewNeeded": 1,
+        "reviewNeeded": 0,
         "rejected": 0
       },
       "jude": {
@@ -702,28 +700,5 @@
       }
     }
   },
-  "issues": [
-    {
-      "id": "RUT-05-A-Q1",
-      "bookId": "ruth",
-      "lessonId": "RUT-05-A",
-      "sourcePath": "src/data/ruth.js",
-      "questionType": "HOW_MANY",
-      "status": "review_needed",
-      "reasons": [
-        "KJV reference check failed: Unrecognized segment \"(book structure)\" in \"Ruth (book structure)\""
-      ]
-    },
-    {
-      "id": "3JN-01-A-Q6",
-      "bookId": "3-john",
-      "lessonId": "3JN-01-A",
-      "sourcePath": "src/data/john3.js",
-      "questionType": "SEQUENCE",
-      "status": "review_needed",
-      "reasons": [
-        "KJV reference check failed: Verse 1-15 out of bounds for 3 John 1 in \"3 John 1:1-15\""
-      ]
-    }
-  ]
+  "issues": []
 }

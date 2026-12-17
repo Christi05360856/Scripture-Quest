@@ -66,7 +66,11 @@ export const FUNCTIONS = {
   FRIEND_ACTION:              'friendAction',
   CLAIM_REWARD:               'processRewardClaim',
   ARCHIVE_WEEK:               'archiveWeeklyLeaderboard',
-  // ── New functions ──
+  // ── Battle functions ──
+  CREATE_BATTLE_MATCH:        'createBattleMatch',
+  JOIN_BATTLE_MATCH:          'joinBattleMatch',
+  REJECT_BATTLE_MATCH:        'rejectBattleMatch',
+  REMATCH_BATTLE:             'rematchBattle',
   SUBMIT_BATTLE_ANSWERS:      'submitBattleAnswers',
   COMPLETE_BATTLE:            'completeBattle',
   SEND_CHALLENGE_NOTIFICATION:'sendChallengeNotification'

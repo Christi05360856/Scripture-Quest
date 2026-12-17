@@ -25,9 +25,51 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
 const REPORTS_DIR = join(ROOT, 'reports');
 const BATCH_LIMIT = 400;
+const EXPECTED_PROJECT_ID = 'system-overhaul';
+
+export function resolveMigrationTargetProject(argv = process.argv, env = process.env) {
+  let cliProject = '';
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg.startsWith('--project=')) {
+      cliProject = arg.slice('--project='.length).trim();
+    } else if (arg === '--project' && argv[i + 1]) {
+      cliProject = String(argv[i + 1]).trim();
+    }
+  }
+  return cliProject || String(env.FIREBASE_PROJECT_ID || env.GCLOUD_PROJECT || '').trim();
+}
+
+export function assertMigrationProjectSafe({
+  apply,
+  targetProject,
+  serviceAccountProjectId = '',
+  allowNonProd = false
+}) {
+  if (!apply) return;
+  if (!targetProject) {
+    throw new Error(
+      `Refusing --apply without an explicit target project. Pass --project ${EXPECTED_PROJECT_ID} (or set FIREBASE_PROJECT_ID).`
+    );
+  }
+  if (!allowNonProd && targetProject !== EXPECTED_PROJECT_ID) {
+    throw new Error(
+      `Refusing --apply against unexpected project "${targetProject}". Expected "${EXPECTED_PROJECT_ID}".`
+    );
+  }
+  if (serviceAccountProjectId && serviceAccountProjectId !== targetProject) {
+    throw new Error(
+      `FIREBASE_SERVICE_ACCOUNT project_id "${serviceAccountProjectId}" does not match target project "${targetProject}".`
+    );
+  }
+}
 
 async function main() {
   const apply = process.argv.includes('--apply');
+  const allowNonProd = process.argv.includes('--allow-non-prod-project');
+  const targetProject = resolveMigrationTargetProject();
+  assertMigrationProjectSafe({ apply, targetProject, allowNonProd });
+
   const { summary, approved } = await runQuestionQaAudit(ROOT);
 
   const byUsage = {};
@@ -45,6 +87,13 @@ async function main() {
   let written = 0;
 
   if (apply) {
+    const rawSa = process.env.FIREBASE_SERVICE_ACCOUNT || '';
+    let saProjectId = '';
+    try {
+      saProjectId = rawSa ? String(JSON.parse(rawSa).project_id || '') : '';
+    } catch { /* initFirebaseAdmin will throw a clear parse error */ }
+    assertMigrationProjectSafe({ apply, targetProject, serviceAccountProjectId: saProjectId, allowNonProd });
+
     const { initFirebaseAdmin } = require('./firebaseAdmin.js');
     const admin = initFirebaseAdmin();
     const db = admin.firestore();
@@ -72,6 +121,7 @@ async function main() {
   const manifest = {
     generatedAt: new Date().toISOString(),
     mode: apply ? 'apply' : 'dry-run',
+    targetProject: targetProject || EXPECTED_PROJECT_ID,
     totalAudited: summary.totalQuestions,
     approvedCount: approved.length,
     writtenCount: written,
@@ -92,7 +142,9 @@ async function main() {
   console.log('[Migrate] Manifest written to reports/question-migration-manifest.json');
 }
 
-main().catch((err) => {
-  console.error('✗ Migration failed:', err.message);
-  process.exit(1);
-});
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  main().catch((err) => {
+    console.error('✗ Migration failed:', err.message);
+    process.exit(1);
+  });
+}

@@ -6,9 +6,9 @@
     "build": "tsc",
     "test": "npm run build && node --test tests/unit/*.test.js",
     "test:emulator": "npm run build && node --test tests/emulator/*.test.js",
-    "serve": "npm run build && firebase emulators:start --only functions",
-    "deploy": "firebase deploy --only functions",
-    "logs": "firebase functions:log"
+    "serve": "npm run build && firebase emulators:start --only functions --project system-overhaul",
+    "deploy": "firebase deploy --only functions --project system-overhaul",
+    "logs": "firebase functions:log --project system-overhaul"
   },
   "engines": { "node": "20" },
   "main": "lib/index.js",

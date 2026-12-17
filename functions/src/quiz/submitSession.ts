@@ -24,6 +24,7 @@ import { resolveTimeZone } from '../utils/timezone';
 interface SubmitData {
   sessionId: unknown;
   answers: unknown;
+  timedOut?: unknown;
 }
 
 const EXPIRY_GRACE_MS = 60 * 1000;
@@ -127,6 +128,12 @@ export const submitQuizSession = functions.https.onCall(async (data: SubmitData,
     }
 
     const sanitizedAnswers = validateAndSanitizeAnswers(data.answers, questionDocs);
+    const timedOut = data?.timedOut === true;
+    if (!timedOut && Object.keys(sanitizedAnswers).length < questionIds.length) {
+      throw new functions.https.HttpsError('invalid-argument', 'Incomplete quiz submission.', {
+        userMessage: 'Please answer all questions before submitting.'
+      });
+    }
 
     const userRef = db.collection('users').doc(uid);
     const statsRef = db.collection('userStats').doc(uid);

@@ -80,4 +80,17 @@ test('client services contain no direct writes to authoritative collections or l
 
   const appSrc = readFileSync(join(ROOT, 'src/app.js'), 'utf8');
   assert.doesNotMatch(appSrc, /createLocalQuizSession/);
+
+  const matchSrc = readFileSync(join(ROOT, 'src/services/match.service.js'), 'utf8');
+  assert.doesNotMatch(matchSrc, /\b(addDoc|setDoc|updateDoc)\b/);
+
+  const challengeSrc = readFileSync(join(ROOT, 'src/services/challenge.service.js'), 'utf8');
+  assert.doesNotMatch(challengeSrc, /\b(addDoc|setDoc|updateDoc)\b/);
+
+  const matchesRules = extractMatchBlock(rules, 'match /matches/{matchId}');
+  assert.doesNotMatch(matchesRules, /allow\s+read:\s*if\s+isAuth\(\)/);
+  assert.match(matchesRules, /allow\s+create,\s*update,\s*delete:\s*if\s+isAdmin\(\);/);
+
+  const secretsRules = extractMatchBlock(rules, 'match /matchSecrets/{matchId}');
+  assert.match(secretsRules, /allow\s+read,\s*write:\s*if\s+false;/);
 });

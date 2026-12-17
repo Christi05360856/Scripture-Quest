@@ -1,0 +1,40 @@
+name: ScriptureQuest CI
+
+on:
+  push:
+    branches: [v2.0-development, main]
+  pull_request:
+    branches: [v2.0-development, main]
+
+jobs:
+  verify:
+    name: Build, Test & KJV Validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install Cloud Functions dependencies
+        run: npm --prefix functions ci
+
+      - name: Validate KJV Bible dataset
+        run: node scripts/validate-kjv.mjs
+
+      - name: Run root tests
+        run: npm test
+
+      - name: Build frontend production bundle
+        run: npm run build
+
+      - name: Build and unit-test Cloud Functions
+        run: npm --prefix functions test

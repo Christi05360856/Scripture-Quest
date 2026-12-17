@@ -369,10 +369,10 @@ export const ruth = {
         "id": "RUT-05-A-Q1",
         "difficultyLevel": "HARD",
         "questionType": "HOW_MANY",
-        "question": "According to Ruth 1:4, how many chapters does the book of Ruth have?",
+        "question": "How many chapters does the book of Ruth have?",
         "options": ["Three", "Four", "Five", "Six"],
         "correctAnswer": 1,
-        "verseReference": "Ruth (book structure)"
+        "verseReference": "Ruth 1:1-4:22"
       },
       {
         "id": "RUT-05-A-Q2",

@@ -10,6 +10,8 @@ import * as functions from 'firebase-functions';
 import { admin, db } from '../firebaseAdmin';
 import { log, logError } from '../utils/helpers';
 
+const BATTLE_EXPIRY_GRACE_MS = 60 * 1000;
+
 export function computeBattleScore(
   userAnswers: Record<string, unknown>,
   questions: Array<{ correctAnswer?: number; options?: string[] }>
@@ -61,9 +63,10 @@ export const submitBattleAnswers = functions.https.onCall(
 
     try {
       const matchRef = db.collection('matches').doc(matchId);
+      const secretRef = db.collection('matchSecrets').doc(matchId);
 
       const result = await db.runTransaction(async (tx) => {
-        const snap = await tx.get(matchRef);
+        const [snap, secretSnap] = await Promise.all([tx.get(matchRef), tx.get(secretRef)]);
         if (!snap.exists) {
           throw new functions.https.HttpsError('not-found', 'Match not found.');
         }
@@ -75,9 +78,18 @@ export const submitBattleAnswers = functions.https.onCall(
           throw new functions.https.HttpsError('permission-denied', 'You are not a participant in this match.');
         }
 
-        const questions: Array<{ correctAnswer?: number; options?: string[] }> = Array.isArray(match.questions)
+        const rawQuestions: Array<{ correctAnswer?: number; options?: string[] }> = Array.isArray(match.questions)
           ? match.questions
           : [];
+        const secretAnswers: Array<{ correctAnswer?: number }> = secretSnap.exists && Array.isArray(secretSnap.data()?.answers)
+          ? secretSnap.data()!.answers
+          : [];
+        const questions = rawQuestions.map((q, idx) => ({
+          ...q,
+          correctAnswer: typeof secretAnswers[idx]?.correctAnswer === 'number'
+            ? secretAnswers[idx].correctAnswer
+            : q.correctAnswer
+        }));
 
         if (match.status === 'completed') {
           return {
@@ -91,8 +103,13 @@ export const submitBattleAnswers = functions.https.onCall(
           };
         }
 
-        if (match.status === 'cancelled') {
-          throw new functions.https.HttpsError('failed-precondition', 'This match was cancelled.');
+        if (match.status === 'cancelled' || match.status === 'rejected' || match.status === 'expired') {
+          throw new functions.https.HttpsError('failed-precondition', `This match is ${match.status}.`);
+        }
+
+        const expiresAtMs = match.expiresAt?.toMillis?.() ?? 0;
+        if (expiresAtMs > 0 && Date.now() > expiresAtMs + BATTLE_EXPIRY_GRACE_MS) {
+          throw new functions.https.HttpsError('deadline-exceeded', 'This match has expired.');
         }
 
         if ((isCreator && match.creatorDone) || (isOpponent && match.opponentDone)) {

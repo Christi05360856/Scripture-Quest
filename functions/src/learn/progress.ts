@@ -152,10 +152,8 @@ export const saveLearningProgress = functions.https.onCall(
             // Canonical anchor already established; never overwrite
             continue;
           }
-          const rawStart = payload.journeyStarts?.[bookId];
-          const startedAtMs = typeof rawStart === 'number' && Number.isFinite(rawStart) && rawStart > 0
-            ? Math.min(rawStart, nowMs)
-            : nowMs;
+          // Server-authoritative journey start timestamp: never accept backdated client timestamps
+          const startedAtMs = nowMs;
           const { day7DueAtMs, day30DueAtMs } = computeCheckpointDueDates(startedAtMs);
           nextJourneys[bookId] = {
             bookId,

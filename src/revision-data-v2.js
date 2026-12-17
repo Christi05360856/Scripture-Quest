@@ -469,11 +469,28 @@ export async function recordResult(session, answers, { now = Date.now() } = {}) 
 
     if (session.mode === 'due' && (checkpoint === 'day7' || checkpoint === 'day30')) {
       const prev = store.journeys[id] || { startedAt: unit.startedAt || now };
+      let serverRes = null;
+
+      if (canUseServer()) {
+        serverRes = await getSubmitFn()({
+          bookId: unit.bookId,
+          checkpoint,
+          questionIds: s.keys,
+          answers: s.answers,
+          mode: 'due'
+        });
+      }
+
+      const srv = serverRes?.data;
+      const resolvedPct = typeof srv?.pct === 'number' ? srv.pct : pct;
+      const resolvedPassed = typeof srv?.passed === 'boolean' ? srv.passed : passed;
+      const resolvedCorrect = typeof srv?.correct === 'number' ? srv.correct : s.correct;
+
       const rec = {
-        status: passed ? 'passed' : 'failed',
-        score: s.correct,
+        status: resolvedPassed ? 'passed' : 'failed',
+        score: resolvedCorrect,
         totalQuestions: s.total,
-        pct,
+        pct: resolvedPct,
         submittedAtMs: now
       };
       const updated = {
@@ -485,24 +502,10 @@ export async function recordResult(session, answers, { now = Date.now() } = {}) 
       store.journeys[id] = updated;
 
       const evald = evaluateJourneySchedule(id, updated.startedAt, updated, now);
-      mastered = evald.status === 'mastered';
-      incompleteNeedsReview = evald.status === 'incomplete';
+      mastered = srv?.overallStatus ? srv.overallStatus === 'completed' : evald.status === 'mastered';
+      incompleteNeedsReview = srv?.overallStatus ? srv.overallStatus === 'incomplete_needs_review' : evald.status === 'incomplete';
       nextDueAt = evald.dueAt;
       nextLabel = evald.label;
-
-      if (canUseServer()) {
-        try {
-          await getSubmitFn()({
-            bookId: unit.bookId,
-            checkpoint,
-            questionIds: s.keys,
-            answers: s.answers,
-            mode: 'due'
-          });
-        } catch (err) {
-          console.warn('[Review] Server submitReview failed:', err?.message || err);
-        }
-      }
     }
 
     results.push({

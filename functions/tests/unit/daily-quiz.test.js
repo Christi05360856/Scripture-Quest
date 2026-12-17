@@ -143,4 +143,6 @@ test('createSession and submitSession use Firestore transactions and determinist
   assert.match(createSrc, /quizAttempts'\)\.doc\(`\$\{uid\}_\$\{dayKey\}`\)/);
   assert.match(submitSrc, /db\.runTransaction/);
   assert.match(submitSrc, /quizAttempts'\)\.doc\(`\$\{uid\}_\$\{dayKey\}`\)/);
+  assert.match(submitSrc, /const timedOut = data\?\.timedOut === true;/);
+  assert.match(submitSrc, /Incomplete quiz submission/);
 });

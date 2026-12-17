@@ -266,16 +266,16 @@ export function renderDailyQuizRunner(container, { onFinish } = {}) {
 
   function tick() {
     if (!alive()) { teardown(); return; }
-    if (S.stage !== 'play') return;
+    if (S.stage !== 'play' || S.finishing) return;
     const ms = S.session.deadline - Date.now();
     const timer = container.querySelector('#sq-q-timer');
     const label = container.querySelector('#sq-q-time');
-    if (label) label.textContent = fmtClock(ms);
+    if (label) label.textContent = fmtClock(Math.max(0, ms));
     timer?.classList.toggle('is-warn', ms <= 30000 && ms > 10000);
     timer?.classList.toggle('is-danger', ms <= 10000);
     if (ms <= 0) {
       toast('Time’s up — scoring your answers');
-      finish();
+      finish({ timedOut: true });
     }
   }
 
@@ -370,7 +370,7 @@ export function renderDailyQuizRunner(container, { onFinish } = {}) {
   }
 
   function select(i) {
-    if (S.stage !== 'play' || S.revealed) return;
+    if (S.finishing || S.stage !== 'play' || S.revealed) return;
     S.selected = i;
     S.session.answers[S.session.index] = i;
     persistProgress(S.session);
@@ -378,6 +378,12 @@ export function renderDailyQuizRunner(container, { onFinish } = {}) {
     applySelection();
     paintSteps();
     paintFoot();
+
+    // If the user picked an answer at the exact 00:00 instant, keep the pick and auto-submit immediately
+    if (S.session.deadline - Date.now() <= 0) {
+      toast('Time’s up — scoring your answers');
+      finish({ timedOut: true });
+    }
   }
 
   async function onNext() {
@@ -455,10 +461,12 @@ export function renderDailyQuizRunner(container, { onFinish } = {}) {
   }
 
   /* ============================================================ SUBMIT */
-  async function finish() {
-    if (S.stage === 'submitting' || S.stage === 'result') return;
+  async function finish({ timedOut = false } = {}) {
+    if (S.finishing || S.stage === 'submitting' || S.stage === 'result') return;
+    S.finishing = true;
     clearInterval(S.timerId);
     closeSheet();
+    const answersSnapshot = { ...S.session.answers };
     mount(`
       <div class="sq-submitting" role="status" aria-live="polite">
         <div class="sq-spinner" aria-hidden="true"></div>
@@ -467,16 +475,17 @@ export function renderDailyQuizRunner(container, { onFinish } = {}) {
       </div>`, 'submitting');
 
     try {
-      S.result = await submitAnswers(S.session);
+      S.result = await submitAnswers({ ...S.session, answers: answersSnapshot }, { timedOut });
       if (!alive()) return;
       window.__sqQuizActive = false;
       document.removeEventListener('keydown', onKey);
       paintResult();
     } catch (err) {
+      S.finishing = false;
       const msg = err?.message || 'Something went wrong while submitting.';
       const final = /already|not found|expired/i.test(msg);
       if (final) discardSession();
-      showError(msg, final ? { lobby: true } : { retry: finish });
+      showError(msg, final ? { lobby: true } : { retry: () => finish({ timedOut }) });
     }
   }
 

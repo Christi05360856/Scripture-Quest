@@ -135,7 +135,11 @@ function renderQuestion() {
     optEl.innerHTML = q.options.map((opt, i) => {
       let cls = 'option';
       if (answered && _answers[_current] === i) {
-        cls += _answers[_current] === q.correctAnswer ? ' correct' : ' wrong';
+        if (typeof q.correctAnswer === 'number') {
+          cls += _answers[_current] === q.correctAnswer ? ' correct' : ' wrong';
+        } else {
+          cls += ' selected';
+        }
       } else if (answered) {
         cls += ' disabled';
       }
@@ -155,14 +159,21 @@ function renderQuestion() {
 }
 
 function _selectAnswer(idx) {
-  if (_submitting || _answers[_current] !== undefined) return;
+  if (_submitting || _destroyed || _completed || _answers[_current] !== undefined) return;
   _answers[_current] = idx;
 
   const q = _questions[_current];
   el('battle-options')?.querySelectorAll('.option').forEach((b, i) => {
     b.disabled = true;
-    if (i === idx) b.classList.add(idx === q.correctAnswer ? 'correct' : 'wrong');
-    else           b.classList.add('disabled');
+    if (i === idx) {
+      if (typeof q.correctAnswer === 'number') {
+        b.classList.add(idx === q.correctAnswer ? 'correct' : 'wrong');
+      } else {
+        b.classList.add('selected');
+      }
+    } else {
+      b.classList.add('disabled');
+    }
   });
 
   _updateNav();
