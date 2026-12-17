@@ -10,9 +10,11 @@ import {
 } from 'firebase/firestore';
 import { auth, db } from '../firebase/config.js';
 import { isDemo } from '../demo-v2.js';
+import { PUBLIC_LIBRARY_BOOKS } from '../data/public-library-books.js';
 
 const ALLOWED_RIGHTS = new Set(['public_domain', 'licensed']);
 const MAX_HISTORY = 25;
+const BUNDLED_MAP = new Map(PUBLIC_LIBRARY_BOOKS.map((b) => [b.id, b]));
 
 export function isProductionLibraryMode() {
   return Boolean(!isDemo() && auth?.currentUser?.uid);
@@ -30,35 +32,59 @@ function emptyUserLibrary() {
 }
 
 export async function fetchLibraryCatalogue() {
-  if (!isProductionLibraryMode()) return { books: [] };
-  const snap = await getDocs(
-    query(collection(db, 'libraryBooks'), where('isApproved', '==', true))
-  );
-  const books = [];
-  snap.forEach((d) => {
-    const data = d.data() || {};
-    if (
-      ALLOWED_RIGHTS.has(data.rightsStatus) &&
-      data.isDemoPlaceholder !== true &&
-      typeof data.title === 'string' &&
-      data.title.trim()
-    ) {
-      books.push({ id: d.id, ...data });
+  const byId = new Map();
+
+  // Start with the 12 preloaded public-domain books so the Library is always populated
+  for (const b of PUBLIC_LIBRARY_BOOKS) {
+    const { chapters, ...meta } = b;
+    byId.set(b.id, { ...meta, chapterCount: chapters.length });
+  }
+
+  if (isProductionLibraryMode()) {
+    try {
+      const snap = await getDocs(
+        query(collection(db, 'libraryBooks'), where('isApproved', '==', true))
+      );
+      snap.forEach((d) => {
+        const data = d.data() || {};
+        if (
+          ALLOWED_RIGHTS.has(data.rightsStatus) &&
+          data.isDemoPlaceholder !== true &&
+          typeof data.title === 'string' &&
+          data.title.trim()
+        ) {
+          byId.set(d.id, { id: d.id, ...data });
+        }
+      });
+    } catch (err) {
+      console.warn('[Library] Firestore catalogue read fallback:', err?.message || err);
     }
-  });
+  }
+
+  const books = [...byId.values()];
   books.sort((a, b) => (b.bookOfWeek ? 1 : 0) - (a.bookOfWeek ? 1 : 0));
   return { books };
 }
 
 export async function fetchLibraryBookContent(bookId) {
-  if (!isProductionLibraryMode() || !bookId) return null;
-  const snap = await getDoc(doc(db, 'libraryContent', bookId));
-  if (!snap.exists()) return null;
-  const data = snap.data() || {};
-  return {
-    bookId,
-    chapters: Array.isArray(data.chapters) ? data.chapters : []
-  };
+  if (!bookId) return null;
+
+  if (isProductionLibraryMode()) {
+    try {
+      const snap = await getDoc(doc(db, 'libraryContent', bookId));
+      if (snap.exists()) {
+        const data = snap.data() || {};
+        if (Array.isArray(data.chapters) && data.chapters.length) {
+          return { bookId, chapters: data.chapters };
+        }
+      }
+    } catch (err) {
+      console.warn('[Library] Firestore content fallback:', err?.message || err);
+    }
+  }
+
+  const bundled = BUNDLED_MAP.get(bookId);
+  return bundled ? { bookId, chapters: bundled.chapters } : null;
 }
 
 export async function fetchUserLibrary() {

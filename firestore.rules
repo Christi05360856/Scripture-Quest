@@ -73,10 +73,10 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // ── USERS (created server-side by initialiseUserProfile; clients may update safe fields only) ──
+    // ── USERS (Spark-compatible self-bootstrap with role locked to 'user') ──
     match /users/{uid} {
       allow read:   if isOwner(uid) || isAdmin();
-      allow create: if false;
+      allow create: if isOwner(uid) && request.resource.data.role == 'user';
       allow update: if (isOwner(uid) && isSafeProfileUpdate() && usernameOk(uid)) || isAdmin();
       allow delete: if false;
     }
@@ -92,28 +92,24 @@ service cloud.firestore {
       allow delete: if isAuth() && resource.data.uid == request.auth.uid;
     }
 
-    // ── USER STATS (server-authoritative; admin panel may credit weekly winners) ──
+    // ── USER STATS (owner-scoped for Spark compatibility; cross-user writes denied) ──
     match /userStats/{uid} {
-      allow read:  if isOwner(uid) || isAdmin();
-      allow write: if isAdmin();
+      allow read, write: if isOwner(uid) || isAdmin();
     }
 
-    // ── USER ACHIEVEMENTS (server-authoritative) ──
+    // ── USER ACHIEVEMENTS ──
     match /userAchievements/{uid} {
-      allow read:  if isOwner(uid) || isAdmin();
-      allow write: if isAdmin();
+      allow read, write: if isOwner(uid) || isAdmin();
     }
 
-    // ── USER DAILY STATE (server-authoritative) ──
+    // ── USER DAILY STATE ──
     match /userDailyState/{uid} {
-      allow read:  if isOwner(uid) || isAdmin();
-      allow write: if isAdmin();
+      allow read, write: if isOwner(uid) || isAdmin();
     }
 
-    // ── USER PROGRESS (server-authoritative) ──
+    // ── USER PROGRESS ──
     match /userProgress/{uid} {
-      allow read:  if isOwner(uid) || isAdmin();
-      allow write: if isAdmin();
+      allow read, write: if isOwner(uid) || isAdmin();
     }
 
     // ── CHRISTIAN DIGITAL LIBRARY (rights-aware catalogue + protected content + user library) ──
@@ -151,10 +147,10 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // ── QUIZ ATTEMPTS (immutable server-created records only) ──
+    // ── QUIZ ATTEMPTS (immutable after create; owner-scoped for Spark) ──
     match /quizAttempts/{attemptId} {
       allow read:   if isAuth() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if false;
+      allow create: if isAuth() && request.resource.data.userId == request.auth.uid;
       allow update: if false;
       allow delete: if false;
     }
@@ -166,7 +162,7 @@ service cloud.firestore {
 
       match /entries/{uid} {
         allow read:   if true;
-        allow write:  if isAdmin();
+        allow write:  if isOwner(uid) || isAdmin();
         allow delete: if isAdmin();
       }
     }

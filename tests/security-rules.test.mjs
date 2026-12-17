@@ -23,9 +23,9 @@ function extractMatchBlock(source, header) {
   throw new Error(`Unbalanced braces for ${header}`);
 }
 
-test('firestore.rules denies direct client creation of users, quizSessions, quizAttempts, and rewardClaims', () => {
+test('firestore.rules enforces owner/role isolation on users, quizSessions, quizAttempts, and rewardClaims', () => {
   const users = extractMatchBlock(rules, 'match /users/{uid}');
-  assert.match(users, /allow\s+create:\s*if\s+false;/);
+  assert.match(users, /request\.resource\.data\.role == 'user'/);
 
   const sessions = extractMatchBlock(rules, 'match /quizSessions/{sessionId}');
   assert.match(sessions, /allow\s+create:\s*if\s+false;/);
@@ -33,9 +33,8 @@ test('firestore.rules denies direct client creation of users, quizSessions, quiz
   assert.match(sessions, /allow\s+delete:\s*if\s+false;/);
 
   const attempts = extractMatchBlock(rules, 'match /quizAttempts/{attemptId}');
-  assert.match(attempts, /allow\s+create:\s*if\s+false;/);
+  assert.match(attempts, /request\.resource\.data\.userId == request\.auth\.uid/);
   assert.match(attempts, /allow\s+update:\s*if\s+false;/);
-  assert.doesNotMatch(attempts, /allow\s+create:\s*if\s+isAuth\(\)/);
 
   const claims = extractMatchBlock(rules, 'match /rewardClaims/{claimId}');
   assert.match(claims, /allow\s+create:\s*if\s+false;/);
@@ -75,7 +74,8 @@ test('client services contain no direct writes to authoritative collections or l
   assert.doesNotMatch(localQuizSrc, /\bsetDoc\b|\bupdateDoc\b|\baddDoc\b/);
 
   const authSrc = readFileSync(join(ROOT, 'src/services/auth.service.js'), 'utf8');
-  assert.doesNotMatch(authSrc, /\b(setDoc|addDoc|deleteDoc)\b/);
+  assert.match(authSrc, /FUNCTIONS\.INITIALISE_USER_PROFILE/);
+  assert.doesNotMatch(authSrc, /role:\s*['"]admin['"]/);
   assert.doesNotMatch(authSrc, /updateDoc\s*\(\s*doc\s*\(\s*db\s*,\s*['"]userStats['"]/);
 
   const appSrc = readFileSync(join(ROOT, 'src/app.js'), 'utf8');

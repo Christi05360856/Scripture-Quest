@@ -14,7 +14,7 @@ import {
 } from 'firebase/auth';
 
 import {
-  doc, getDoc, updateDoc
+  doc, getDoc, setDoc, updateDoc, serverTimestamp
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 
@@ -36,10 +36,69 @@ export function getBrowserTimeZone() {
   }
 }
 
-/** Idempotent server-side profile/stats/dailyState bootstrap using authenticated UID. */
+/** Idempotent server-side (or Spark-plan Firestore fallback) profile/stats/dailyState bootstrap. */
 export async function ensureUserProfileInitialized({ displayName = '', timezone = getBrowserTimeZone(), syncTimezone = false } = {}) {
-  const res = await _initialiseUserProfile({ displayName, timezone, syncTimezone });
-  return res.data;
+  try {
+    const res = await _initialiseUserProfile({ displayName, timezone, syncTimezone });
+    return res.data;
+  } catch (err) {
+    // Spark plan fallback: Cloud Functions are not deployed on free tier; bootstrap owned docs directly
+    const user = auth.currentUser;
+    if (!user) throw err;
+    const uid = user.uid;
+    const tz = timezone || getBrowserTimeZone();
+    const cleanName = (displayName || user.displayName || user.email?.split('@')[0] || 'Scholar').trim().slice(0, 40);
+
+    const [uSnap, sSnap, dSnap] = await Promise.all([
+      getDoc(doc(db, 'users', uid)),
+      getDoc(doc(db, 'userStats', uid)),
+      getDoc(doc(db, 'userDailyState', uid))
+    ]);
+
+    const writes = [];
+    if (!uSnap.exists()) {
+      writes.push(setDoc(doc(db, 'users', uid), {
+        displayName: cleanName,
+        email: (user.email || '').toLowerCase(),
+        role: 'user',
+        timezone: tz,
+        phoneNumber: '',
+        networkProvider: '',
+        profileComplete: false,
+        themePreference: 'light',
+        soundEnabled: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      }));
+    } else if (!uSnap.data()?.timezone || syncTimezone) {
+      writes.push(updateDoc(doc(db, 'users', uid), { timezone: tz, updatedAt: serverTimestamp() }));
+    }
+
+    if (!sSnap.exists()) {
+      writes.push(setDoc(doc(db, 'userStats', uid), {
+        totalXp: 0,
+        level: 1,
+        currentLevelXp: 0,
+        currentStreak: 0,
+        longestStreak: 0,
+        quizzesTaken: 0,
+        bestScore: 0,
+        perfectScores: 0,
+        updatedAt: serverTimestamp()
+      }));
+    }
+
+    if (!dSnap.exists()) {
+      writes.push(setDoc(doc(db, 'userDailyState', uid), {
+        lastQuizDate: null,
+        questionHistory: [],
+        updatedAt: serverTimestamp()
+      }));
+    }
+
+    if (writes.length) await Promise.all(writes);
+    return { uid, displayName: cleanName, timezone: tz, sparkFallback: true };
+  }
 }
 
 // ── Register new user ──

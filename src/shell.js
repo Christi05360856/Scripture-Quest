@@ -19,7 +19,8 @@ import '../styles/reader-v2.css';
 import { MASCOT_COPY, renderMascot } from './mascot.js';
 import { getOnboardingProfile } from './onboarding-v2.js';
 import { setTheme, getCurrentTheme } from './services/theme.service.js';
-import { getUserProfile, getUserStats } from './state/store.js';
+import { getUserProfile, getUserStats, getCurrentUser } from './state/store.js';
+import { isDemo } from './demo-v2.js';
 import { openSettingsV2 } from './settings-v2.js';
 import { readingSummary } from './reading-store-v2.js';
 import { getBookByName } from './bible/books.js';
@@ -68,9 +69,16 @@ const DEFAULT_PROFILE = { name: 'Grace Adeyemi', handle: '@grace_reads', bio: ''
 export function getProfile() {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.profile) || '{}'); } catch (_) { /* ignore */ }
-  // Prefer the real account name over the placeholder; a name the user edited locally still wins.
-  const account = getUserProfile?.()?.displayName;
-  return { ...DEFAULT_PROFILE, ...(account ? { name: account } : {}), ...saved };
+  const account = getUserProfile?.()?.displayName || getCurrentUser?.()?.displayName || '';
+  if (isDemo()) {
+    return { ...DEFAULT_PROFILE, ...(account ? { name: account } : {}), ...saved };
+  }
+  const cleanSavedName = saved.name && saved.name !== DEFAULT_PROFILE.name ? saved.name : '';
+  return {
+    name: account || cleanSavedName || 'Scholar',
+    handle: saved.handle && saved.handle !== DEFAULT_PROFILE.handle ? saved.handle : '',
+    bio: saved.bio || ''
+  };
 }
 
 export function saveProfilePatch(patch) {
@@ -89,19 +97,30 @@ export function getReadingSummary() {
   return readingSummary(getBookByName(getOnboardingProfile().monthlyBook)?.id);
 }
 
-/* ---------- notifications feed (sample data until wired to Firestore) ---------- */
-const DEFAULT_FEED = [
+/* ---------- notifications feed ---------- */
+const DEMO_FEED = [
   { id: 'n1', icon: '🔄', title: '2 revisions due today', body: 'Keep what you learned fresh.', time: 'Now', target: 'revisions', read: false },
   { id: 'n2', icon: '👥', title: 'Amaka Obi sent you a friend request', body: '', time: '1h', target: 'profile', read: false },
   { id: 'n4', icon: '🔥', title: 'Keep your streak alive', body: 'A few verses today still counts.', time: 'Yesterday', target: 'learn', read: true }
+];
+const WELCOME_FEED = [
+  { id: 'welcome_sq', icon: '✨', title: 'Welcome to ScriptureQuest', body: 'Good to have you back.', time: 'Now', target: 'home', read: false }
 ];
 
 export function getFeed() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.feed) || 'null');
-    if (Array.isArray(raw)) return raw;
+    if (Array.isArray(raw)) {
+      if (!isDemo()) {
+        // Strip legacy demo notifications from real user sessions
+        const realOnly = raw.filter((n) => n && n.id !== 'n1' && n.id !== 'n2' && n.id !== 'n4');
+        if (realOnly.length) return realOnly;
+      } else {
+        return raw;
+      }
+    }
   } catch (_) {}
-  return DEFAULT_FEED.map((n) => ({ ...n }));
+  return (isDemo() ? DEMO_FEED : WELCOME_FEED).map((n) => ({ ...n }));
 }
 
 function saveFeed(feed) {

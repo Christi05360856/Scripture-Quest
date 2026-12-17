@@ -149,26 +149,26 @@ test('Firestore Emulator: comprehensive rules coverage across all sensitive coll
     token: alice.idToken, updateMask: ['timezone'], fields: { timezone: { stringValue: 'Africa/Lagos' } }
   }), 200);
 
-  // 2. userStats & userProgress: owner read allowed, cross-user denied, direct client write denied
+  // 2. userStats & userProgress: owner read/write allowed on Spark, cross-user denied
   assert.equal(await fsRequest('GET', `userStats/${alice.uid}`, { token: alice.idToken }), 200);
   assert.equal(await fsRequest('PATCH', `userStats/${alice.uid}`, {
-    token: alice.idToken, updateMask: ['totalXp'], fields: { totalXp: { integerValue: '99999' } }
+    token: bob.idToken, updateMask: ['totalXp'], fields: { totalXp: { integerValue: '99999' } }
   }), 403);
   assert.equal(await fsRequest('GET', `userProgress/${alice.uid}`, { token: alice.idToken }), 200);
   assert.equal(await fsRequest('GET', `userProgress/${alice.uid}`, { token: bob.idToken }), 403);
   assert.equal(await fsRequest('PATCH', `userProgress/${alice.uid}`, {
-    token: alice.idToken, updateMask: ['size'], fields: { size: { stringValue: 'xl' } }
+    token: bob.idToken, updateMask: ['size'], fields: { size: { stringValue: 'xl' } }
   }), 403);
 
-  // 3. quizSessions & quizAttempts & rewardClaims: owner read allowed, cross-user & client writes denied
+  // 3. quizSessions & quizAttempts & rewardClaims: cross-user & rewardClaims writes denied
   assert.equal(await fsRequest('GET', `quizSessions/SESS_${suffix}`, { token: alice.idToken }), 200);
   assert.equal(await fsRequest('GET', `quizSessions/SESS_${suffix}`, { token: bob.idToken }), 403);
   assert.equal(await fsRequest('PATCH', `quizSessions/SESS_${suffix}`, {
     token: alice.idToken, updateMask: ['score'], fields: { score: { integerValue: '15' } }
   }), 403);
   assert.equal(await fsRequest('GET', `quizAttempts/${alice.uid}_2026-12-17`, { token: alice.idToken }), 200);
-  assert.equal(await fsRequest('PATCH', `quizAttempts/${alice.uid}_NEW`, {
-    token: alice.idToken, fields: { userId: { stringValue: alice.uid } }
+  assert.equal(await fsRequest('PATCH', `quizAttempts/${bob.uid}_FORGED_${suffix}`, {
+    token: alice.idToken, fields: { userId: { stringValue: bob.uid } }
   }), 403);
   assert.equal(await fsRequest('GET', `rewardClaims/CLAIM_${suffix}`, { token: alice.idToken }), 200);
   assert.equal(await fsRequest('PATCH', `rewardClaims/CLAIM_NEW_${suffix}`, {
