@@ -101,11 +101,22 @@ function layer(cls, label, html) {
   return el;
 }
 
+export function formatAchievementMessage(item, name = '') {
+  const cleanName = typeof name === 'string' ? name.trim() : '';
+  if (!item.done) {
+    return item.kind === 'record'
+      ? 'Take a quiz to set this record.'
+      : `Not unlocked yet: ${item.value.toLocaleString()} of ${item.target.toLocaleString()}`;
+  }
+  if (item.kind === 'record') {
+    const who = cleanName ? `${esc(cleanName)}’s` : 'Your';
+    return `${who} ${item.says}!`;
+  }
+  return `${cleanName ? esc(cleanName) : 'You'} ${item.says}!`;
+}
+
 function detail(item, name) {
-  const who = name ? `${esc(name)}’s` : 'Your';
-  const line = item.kind === 'record'
-    ? (item.done ? `${who} ${item.says}!` : 'Take a quiz to set this record.')
-    : (item.done ? `${name ? esc(name) : 'You'} ${item.says}!` : `Not unlocked yet: ${item.value.toLocaleString()} of ${item.target.toLocaleString()}`);
+  const line = formatAchievementMessage(item, name);
   const date = item.done && item.date ? new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
   const [light, , field] = PALETTE[item.metric];
   const el = layer(`sq-aw-detail ${item.kind} ${item.done ? '' : 'is-locked'}`, item.name, `

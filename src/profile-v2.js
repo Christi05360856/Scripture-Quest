@@ -199,10 +199,10 @@ export function renderProfileScreen(container, { navigate, onOpenSettings, openA
         toast(synced ? 'Avatar saved' : 'Avatar saved on this device', { type: 'success' });
       }
     }));
-    const who = { name: (q('h1')?.textContent || '').trim().split(' ')[0] };
-    const openAll = () => openAchievementsPanel(getUserStats() || {}, who);
+    // Own profile: omit name so achievements speak directly to the user ("You" / "Your")
+    const openAll = () => openAchievementsPanel(getUserStats() || {});
     q('#sq-pf-ach-all')?.addEventListener('click', openAll);
-    container.querySelectorAll('[data-ach]').forEach((b) => b.addEventListener('click', () => openBadge(getUserStats() || {}, b.dataset.ach, who)));
+    container.querySelectorAll('[data-ach]').forEach((b) => b.addEventListener('click', () => openBadge(getUserStats() || {}, b.dataset.ach)));
   }
 
   paint();

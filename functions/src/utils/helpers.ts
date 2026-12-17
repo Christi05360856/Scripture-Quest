@@ -5,6 +5,7 @@
 // ============================================
 
 import { admin } from '../firebaseAdmin';
+import { getCurrentWeekId as getCanonicalWeekId } from './week';
 import {
   getDateKeyForTimeZone,
   getNextMidnightMsForTimeZone,
@@ -12,15 +13,9 @@ import {
   resolveTimeZone
 } from './timezone';
 
-// ── Week epoch (must match frontend constants.js) ──
-const WEEK_EPOCH_MS = new Date('2026-05-04T08:00:00Z').getTime();
-const MS_PER_WEEK   = 7 * 24 * 60 * 60 * 1000;
-
-// ── Get current week ID ──
+// ── Get current week ID (canonical) ──
 export function getCurrentWeekId(): string {
-  const diff    = Date.now() - WEEK_EPOCH_MS;
-  const weekNum = Math.floor(diff / MS_PER_WEEK) + 1;
-  return `2026-W${weekNum}`;
+  return getCanonicalWeekId();
 }
 
 // ── Get today's date string in a user's saved timezone (safe UTC fallback) ──

@@ -14,14 +14,7 @@
 
 import * as functions  from 'firebase-functions';
 import { admin, db, messaging } from '../firebaseAdmin';
-
-// ── Helper: get current week ID (matches client utils/week.js) ──
-function getCurrentWeekId(): string {
-  const EPOCH    = new Date('2026-05-04T08:00:00Z').getTime();
-  const MS_WEEK  = 7 * 24 * 60 * 60 * 1000;
-  const weekNum  = Math.floor((Date.now() - EPOCH) / MS_WEEK);
-  return `week_${weekNum}`;
-}
+import { getCurrentWeekId, loadConfiguredWeekEpochMs } from '../utils/week';
 
 // ── Helper: send push to a single user ──
 async function sendPushToUser(
@@ -80,15 +73,17 @@ async function sendPushToUser(
   }
 }
 
-// ── Helper: throttle check ──
+// ── Helper: atomic throttle check (transaction-safe against retries) ──
 async function isThrottled(uid: string, notifType: string, ms: number): Promise<boolean> {
   const ref = db.collection('notifThrottle').doc(uid);
-  const snap = await ref.get();
   const lastField = `last${notifType}Notif`;
-  const lastSent = snap.exists ? (snap.data()?.[lastField]?.toMillis?.() || 0) : 0;
-  if (Date.now() - lastSent < ms) return true;
-  await ref.set({ [lastField]: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
-  return false;
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const lastSent = snap.exists ? (snap.data()?.[lastField]?.toMillis?.() || 0) : 0;
+    if (Date.now() - lastSent < ms) return true;
+    tx.set(ref, { [lastField]: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+    return false;
+  });
 }
 
 // ═══════════════════════════════════════════
@@ -100,7 +95,8 @@ export const checkLeaderboardOvertakes = functions
   .pubsub
   .schedule('every 30 minutes')
   .onRun(async () => {
-    const weekId = getCurrentWeekId();
+    const epochMs = await loadConfiguredWeekEpochMs();
+    const weekId = getCurrentWeekId(Date.now(), epochMs);
 
     const entriesSnap = await db
       .collection('leaderboardWeekly').doc(weekId)
