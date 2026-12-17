@@ -9,6 +9,7 @@ import * as functions from 'firebase-functions';
 import { admin, db } from '../firebaseAdmin';
 import { logError } from '../utils/helpers';
 import { isEligibleLibraryBook, LibraryBookMeta } from './catalogue';
+import { assertNotInMaintenance } from '../utils/maintenance';
 
 const VALID_THEMES = new Set(['light', 'sepia', 'dark']);
 const MAX_HISTORY = 50;
@@ -83,6 +84,7 @@ export const updateUserLibrary = functions.https.onCall(
     }
 
     try {
+      await assertNotInMaintenance(uid);
       if (bookActions.has(action)) {
         const metaSnap = await db.collection('libraryBooks').doc(bookId).get();
         if (!metaSnap.exists) {

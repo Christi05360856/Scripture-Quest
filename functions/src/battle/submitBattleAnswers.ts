@@ -9,6 +9,7 @@
 import * as functions from 'firebase-functions';
 import { admin, db } from '../firebaseAdmin';
 import { log, logError } from '../utils/helpers';
+import { assertNotInMaintenance } from '../utils/maintenance';
 
 const BATTLE_EXPIRY_GRACE_MS = 60 * 1000;
 
@@ -62,6 +63,7 @@ export const submitBattleAnswers = functions.https.onCall(
     }
 
     try {
+      await assertNotInMaintenance(uid);
       const matchRef = db.collection('matches').doc(matchId);
       const secretRef = db.collection('matchSecrets').doc(matchId);
 

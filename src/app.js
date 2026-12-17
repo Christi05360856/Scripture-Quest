@@ -40,6 +40,7 @@ function setV2ShellVisible(visible) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  if (!isDemo()) initMaintenanceWatcher().catch(() => {});
   initPhaseAShell({ navigate: routeV2Screen });
   // Do not force-route to home before auth decides onboarding vs app.
   // Splash stays until auth reports signed-in/out, with a short minimum so the progress
@@ -80,6 +81,7 @@ import { initAuthListener, login, register,
          logout, updateProfile_,
          resetPassword, getAuthErrorMessage }   from './services/auth.service.js';
 import { initTheme, setTheme, toggleTheme, getCurrentTheme } from './services/theme.service.js';
+import { initMaintenanceWatcher, refreshMaintenanceGateForUser } from './services/maintenance.service.js';
 import { checkAndShowAnnouncements }            from './services/notification.service.js';
 import { checkDailyLimit, loadQuizStateFromStorage,
          clearQuizStorage, createQuizSession,
@@ -364,6 +366,7 @@ function _routeAfterAuth() {
     window.sqHideSplash?.();
     // Demo mode (dev only): skip every Firestore side effect and go straight to the app flow.
     if (user?.isDemo) { _routeAfterAuth(); return; }
+    refreshMaintenanceGateForUser();
     checkNewWeek();
     checkAndShowAnnouncements().catch(e => console.warn('[Announce]', e.message));
 
@@ -383,6 +386,7 @@ function _routeAfterAuth() {
   // ── SIGNED OUT ─────────────────────────────────────────
   () => {
     initTheme(null);
+    if (!isDemo()) refreshMaintenanceGateForUser();
     setBattleFabVisible(false);
     setDailyFabVisible(false);
     stopPresenceHeartbeat();

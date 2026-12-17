@@ -15,6 +15,7 @@
 import * as functions  from 'firebase-functions';
 import { admin, db, messaging } from '../firebaseAdmin';
 import { getCurrentWeekId, loadConfiguredWeekEpochMs } from '../utils/week';
+import { getMaintenanceConfig } from '../utils/maintenance';
 
 // ── Helper: send push to a single user ──
 async function sendPushToUser(
@@ -95,6 +96,11 @@ export const checkLeaderboardOvertakes = functions
   .pubsub
   .schedule('every 30 minutes')
   .onRun(async () => {
+    const maint = await getMaintenanceConfig();
+    if (maint.enabled) {
+      console.log('[Scheduler] Skipping checkLeaderboardOvertakes during maintenance');
+      return null;
+    }
     const epochMs = await loadConfiguredWeekEpochMs();
     const weekId = getCurrentWeekId(Date.now(), epochMs);
 
@@ -185,6 +191,11 @@ export const sendStreakReminders = functions
   .schedule('0 9 * * *')  // 9:00 AM daily
   .timeZone('UTC')
   .onRun(async () => {
+    const maint = await getMaintenanceConfig();
+    if (maint.enabled) {
+      console.log('[Scheduler] Skipping morning streak reminders during maintenance');
+      return null;
+    }
     console.log('[Scheduler] Morning streak reminders starting...');
 
     // Get all users who have push tokens and want reminders
@@ -225,6 +236,11 @@ export const sendStreakRemindersEvening = functions
   .schedule('0 19 * * *')  // 7:00 PM daily
   .timeZone('UTC')
   .onRun(async () => {
+    const maint = await getMaintenanceConfig();
+    if (maint.enabled) {
+      console.log('[Scheduler] Skipping evening streak reminders during maintenance');
+      return null;
+    }
     console.log('[Scheduler] Evening streak reminders starting...');
 
     // Find users who started a lesson or quiz today but did not finish enough

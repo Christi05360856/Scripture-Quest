@@ -123,11 +123,25 @@ export interface StreakResult {
   streakBroken:  boolean;
 }
 
+export interface StreakMaintenanceOptions {
+  timeZone?: string;
+  pausedIntervals?: Array<{ startMs: number; endMs: number | null }>;
+  nowMs?: number;
+}
+
+function isDateCoveredByMaintenance(
+  dateKey: string,
+  ranges: Array<{ startKey: string; endKey: string }>
+): boolean {
+  return ranges.some((r) => dateKey >= r.startKey && dateKey <= r.endKey);
+}
+
 export function calculateStreak(
   lastQuizDate:   string | null,
   currentStreak:  number,
   longestStreak:  number,
-  todayKey:       string = getTodayDateString()
+  todayKey:       string = getTodayDateString(),
+  options:        StreakMaintenanceOptions = {}
 ): StreakResult {
   const today     = todayKey;
   const yesterday = getPreviousDateKey(today);
@@ -152,7 +166,42 @@ export function calculateStreak(
     };
   }
 
-  // Missed a day — streak resets
+  // Automatic maintenance-window streak protection:
+  // If every missed calendar day strictly between lastQuizDate and today
+  // falls within a recorded maintenance interval (using the user's timezone),
+  // continue their streak without inventing fake attempts or XP.
+  const intervals = Array.isArray(options.pausedIntervals) ? options.pausedIntervals : [];
+  if (intervals.length > 0 && lastQuizDate < yesterday) {
+    const tz = resolveTimeZone(options.timeZone).timeZone;
+    const fallbackEndMs = typeof options.nowMs === 'number' ? options.nowMs : Date.now();
+    const ranges = intervals.map((iv) => ({
+      startKey: getDateKeyForTimeZone(new Date(iv.startMs), tz),
+      endKey: getDateKeyForTimeZone(new Date(iv.endMs ?? fallbackEndMs), tz)
+    }));
+
+    let cursor = yesterday;
+    let allDaysPaused = true;
+    let steps = 0;
+    while (cursor > lastQuizDate && steps < 400) {
+      if (!isDateCoveredByMaintenance(cursor, ranges)) {
+        allDaysPaused = false;
+        break;
+      }
+      cursor = getPreviousDateKey(cursor);
+      steps += 1;
+    }
+
+    if (allDaysPaused && cursor === lastQuizDate) {
+      const newStreak = currentStreak + 1;
+      return {
+        newStreak,
+        longestStreak: Math.max(newStreak, longestStreak),
+        streakBroken:  false
+      };
+    }
+  }
+
+  // Missed a day outside maintenance — streak resets
   return { newStreak: 1, longestStreak, streakBroken: true };
 }
 

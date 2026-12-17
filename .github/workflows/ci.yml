@@ -66,5 +66,8 @@ jobs:
       - name: Install Cloud Functions dependencies
         run: npm --prefix functions ci
 
+      - name: Build Cloud Functions before emulator startup
+        run: npm --prefix functions run build
+
       - name: Run Auth, Firestore Rules & Functions Emulator Tests
         run: npx --yes firebase-tools emulators:exec --project system-overhaul --only auth,firestore,functions "npm --prefix functions run test:emulator"

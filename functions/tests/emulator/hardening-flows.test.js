@@ -214,3 +214,45 @@ test('Emulator: Battle lifecycle hides answer keys and submitBattleAnswers has z
   const subB = await callFn('submitBattleAnswers', { matchId, answers: ans }, bob.idToken);
   assert.equal(subB.status, 400);
 });
+
+test('Emulator: Maintenance mode blocks public mutations while allowing exempt QA test UID', async () => {
+  const pubUser = await signUp('maint_pub');
+  const qaUser = await signUp('maint_qa');
+  await callFn('initialiseUserProfile', { displayName: 'Public', timezone: 'UTC' }, pubUser.idToken);
+  await callFn('initialiseUserProfile', { displayName: 'QA Tester', timezone: 'UTC' }, qaUser.idToken);
+
+  await fsDoc('PATCH', 'config/maintenance', {
+    enabled: { booleanValue: true },
+    message: { stringValue: 'Maintenance active for v2.0 prep' },
+    allowedTestUids: { arrayValue: { values: [{ stringValue: qaUser.uid }] } },
+    pausedIntervals: {
+      arrayValue: {
+        values: [{
+          mapValue: {
+            fields: {
+              startMs: { integerValue: String(Date.now() - 60000) },
+              endMs: { nullValue: null }
+            }
+          }
+        }]
+      }
+    }
+  });
+
+  // Public user is blocked by backend during maintenance (HTTP 503 UNAVAILABLE)
+  const blockedProgress = await callFn('saveLearningProgress', { read: { ruth: [1] } }, pubUser.idToken);
+  assert.equal(blockedProgress.status, 503);
+
+  const blockedBattle = await callFn('createBattleMatch', { challengeType: 'code' }, pubUser.idToken);
+  assert.equal(blockedBattle.status, 503);
+
+  // Exempt QA test account can test normally
+  const allowedProgress = await callFn('saveLearningProgress', { read: { ruth: [1] } }, qaUser.idToken);
+  assert.equal(allowedProgress.status, 200);
+
+  // Turn maintenance back off
+  await fsDoc('PATCH', 'config/maintenance', {
+    enabled: { booleanValue: false },
+    allowedTestUids: { arrayValue: { values: [] } }
+  });
+});

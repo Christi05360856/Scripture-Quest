@@ -20,6 +20,7 @@ import {
   logError
 } from '../utils/helpers';
 import { resolveTimeZone } from '../utils/timezone';
+import { assertNotInMaintenance, getMaintenanceConfig } from '../utils/maintenance';
 
 interface SubmitData {
   sessionId: unknown;
@@ -102,6 +103,8 @@ export const submitQuizSession = functions.https.onCall(async (data: SubmitData,
   log('submitQuizSession', 'Submission received', { uid, sessionId });
 
   try {
+    await assertNotInMaintenance(uid);
+    const maintenanceCfg = await getMaintenanceConfig();
     const sessionRef = db.collection('quizSessions').doc(sessionId);
     const initialSessionSnap = await sessionRef.get();
     if (!initialSessionSnap.exists) {
@@ -217,7 +220,12 @@ export const submitQuizSession = functions.https.onCall(async (data: SubmitData,
         lastDate,
         stats.currentStreak || 0,
         stats.longestStreak || 0,
-        dayKey
+        dayKey,
+        {
+          timeZone,
+          pausedIntervals: maintenanceCfg.pausedIntervals,
+          nowMs: now.getTime()
+        }
       );
 
       const xpResult = calculateXp(score, questionIds.length, streakResult.newStreak, allAnswered);

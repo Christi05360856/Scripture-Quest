@@ -2,10 +2,10 @@
 // admin-overview.js  — Bible Battle Admin
 // CORRECTED — matches HTML CSS variables
 // ============================================
-import { db, getWeekId, fmtDate, esc, toast, showConfirm }
+import { db, currentAdmin, getWeekId, fmtDate, esc, toast, showConfirm }
   from './admin-core.js';
 import { collection, query, where, orderBy, limit,
-         getDocs, getDoc, doc, Timestamp }
+         getDocs, getDoc, setDoc, doc, Timestamp, serverTimestamp }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
 const _userNameCache = new Map();
@@ -23,8 +23,104 @@ async function _resolveUserName(uid) {
   }
 }
 
+const DEFAULT_MAINT_MSG =
+  'ScriptureQuest v2.0 is currently undergoing scheduled maintenance. Your streaks, XP, badges, and learning progress are safe. We will reopen soon!';
+
+export async function loadMaintenancePanel() {
+  const host = document.getElementById('ov-maintenance-panel');
+  if (!host) return;
+  try {
+    const snap = await getDoc(doc(db, 'config', 'maintenance'));
+    const cfg = snap.exists() ? snap.data() : { enabled: false, message: DEFAULT_MAINT_MSG, allowedTestUids: [], pausedIntervals: [] };
+    const enabled = cfg.enabled === true;
+    const msg = cfg.message || DEFAULT_MAINT_MSG;
+    const testUids = Array.isArray(cfg.allowedTestUids) ? cfg.allowedTestUids.join(', ') : '';
+    const intervals = Array.isArray(cfg.pausedIntervals) ? cfg.pausedIntervals : [];
+
+    host.innerHTML = `
+      <div class="card" style="margin-bottom:20px;border:1px solid ${enabled ? 'var(--amber)' : 'var(--border)'}">
+        <div class="card-header">
+          <div>
+            <div class="card-title">🛠️ Maintenance Mode & Streak Protection</div>
+            <div class="card-sub">Remotely lock/reopen the public app from desktop or phone. Paused days are excluded from streak breaks automatically.</div>
+          </div>
+          <span class="badge ${enabled ? 'badge-amber' : 'badge-green'}">${enabled ? '🔒 MAINTENANCE ON' : '🟢 PUBLIC LIVE'}</span>
+        </div>
+        <div class="card-body">
+          <div class="form-group" style="margin-bottom:12px">
+            <label class="form-label">Public Maintenance Message</label>
+            <textarea class="form-control" id="maint-msg-input" rows="2">${esc(msg)}</textarea>
+          </div>
+          <div class="form-group" style="margin-bottom:14px">
+            <label class="form-label">QA Test Account UIDs (comma-separated, optional — bypassed during maintenance)</label>
+            <input class="form-control" id="maint-uids-input" value="${esc(testUids)}" placeholder="Leave blank for full public lock"/>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            <button type="button" class="btn ${enabled ? 'btn-success' : 'btn-danger'}" id="maint-toggle-btn">
+              ${enabled ? '🚀 Reopen App (Disable Maintenance)' : '🔒 Enable Maintenance Mode'}
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" id="maint-save-btn">Save Settings</button>
+            <span style="font-size:12px;color:var(--text-2)">Recorded pause windows: ${intervals.length}</span>
+          </div>
+        </div>
+      </div>`;
+
+    const buildPayload = (nextEnabled) => {
+      const nextMsg = (document.getElementById('maint-msg-input')?.value || '').trim() || DEFAULT_MAINT_MSG;
+      const nextUids = (document.getElementById('maint-uids-input')?.value || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const nextIntervals = intervals.map((iv) => ({ ...iv }));
+      const nowMs = Date.now();
+      if (nextEnabled && !enabled) {
+        nextIntervals.push({ startMs: nowMs, endMs: null });
+      } else if (!nextEnabled && enabled) {
+        const openIdx = nextIntervals.findIndex((iv) => iv.endMs === null || iv.endMs === undefined);
+        if (openIdx >= 0) nextIntervals[openIdx].endMs = nowMs;
+        else if (cfg.startedAtMs) nextIntervals.push({ startMs: cfg.startedAtMs, endMs: nowMs });
+      }
+      return {
+        enabled: nextEnabled,
+        message: nextMsg,
+        allowedTestUids: nextUids,
+        pausedIntervals: nextIntervals,
+        startedAtMs: nextEnabled ? (cfg.startedAtMs || nowMs) : (cfg.startedAtMs || null),
+        endedAtMs: nextEnabled ? null : nowMs,
+        updatedAt: serverTimestamp(),
+        updatedBy: currentAdmin?.uid || 'admin'
+      };
+    };
+
+    document.getElementById('maint-toggle-btn')?.addEventListener('click', () => {
+      const nextEnabled = !enabled;
+      showConfirm(
+        nextEnabled ? '🔒' : '🚀',
+        nextEnabled ? 'Enable Maintenance Mode?' : 'Reopen ScriptureQuest v2.0?',
+        nextEnabled
+          ? 'Public users will immediately see the maintenance screen and backend quiz/review/battle writes will be blocked. Streaks remain protected.'
+          : 'This will disable maintenance mode and reopen ScriptureQuest v2.0 to all users immediately.',
+        async () => {
+          await setDoc(doc(db, 'config', 'maintenance'), buildPayload(nextEnabled), { merge: true });
+          toast(nextEnabled ? 'Maintenance Mode ENABLED' : 'App REOPENED for all users!', 'ok');
+          await loadMaintenancePanel();
+        }
+      );
+    });
+
+    document.getElementById('maint-save-btn')?.addEventListener('click', async () => {
+      await setDoc(doc(db, 'config', 'maintenance'), buildPayload(enabled), { merge: true });
+      toast('Maintenance settings saved', 'ok');
+      await loadMaintenancePanel();
+    });
+  } catch (e) {
+    host.innerHTML = `<div class="alert alert-warning">Maintenance panel error: ${esc(e.message)}</div>`;
+  }
+}
+
 export async function loadOverview() {
   try {
+    await loadMaintenancePanel();
     const uSnap = await getDocs(collection(db, 'users'));
     _set('ov-total-users', uSnap.size);
 

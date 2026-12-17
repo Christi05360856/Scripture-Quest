@@ -9,6 +9,7 @@
 import * as functions from 'firebase-functions';
 import { admin, db } from '../firebaseAdmin';
 import { getCurrentWeekId, log, logError } from '../utils/helpers';
+import { assertNotInMaintenance } from '../utils/maintenance';
 
 const CODE_CHALLENGE_TTL_MS = 2 * 60 * 60 * 1000;
 const DIRECT_CHALLENGE_TTL_MS = 5 * 60 * 1000;
@@ -118,6 +119,7 @@ export const createBattleMatch = functions.https.onCall(
     }
 
     try {
+      await assertNotInMaintenance(uid);
       const { publicQuestions, secretAnswers } = await selectBattleQuestions();
       const nowMs = Date.now();
       const ttlMs = challengeType === 'direct' ? DIRECT_CHALLENGE_TTL_MS : CODE_CHALLENGE_TTL_MS;
@@ -241,6 +243,7 @@ export const joinBattleMatch = functions.https.onCall(
     }
 
     try {
+      await assertNotInMaintenance(uid);
       let targetMatchId = rawMatchId;
       if (!targetMatchId && rawCode) {
         const snap = await db
@@ -422,6 +425,7 @@ export const rematchBattle = functions.https.onCall(
     }
 
     try {
+      await assertNotInMaintenance(uid);
       const { publicQuestions, secretAnswers } = await selectBattleQuestions();
       const nowMs = Date.now();
       const expiresAtMs = nowMs + CODE_CHALLENGE_TTL_MS;

@@ -1,6 +1,7 @@
 import * as functions from 'firebase-functions';
 import { admin, db } from '../firebaseAdmin';
 import { log, logError } from '../utils/helpers';
+import { assertNotInMaintenance } from '../utils/maintenance';
 
 export const completeBattle = functions.https.onCall(async (data, context) => {
   if (!context.auth) {
@@ -16,6 +17,7 @@ export const completeBattle = functions.https.onCall(async (data, context) => {
   log('completeBattle', 'Called', { uid, matchId });
 
   try {
+    await assertNotInMaintenance(uid);
     const matchRef = db.collection('matches').doc(matchId);
 
     const result = await db.runTransaction(async (tx) => {

@@ -14,6 +14,7 @@ import * as functions from 'firebase-functions';
 import { admin, db } from '../firebaseAdmin';
 import { log, logError } from '../utils/helpers';
 import { BOOK_CHAPTER_COUNTS } from './books';
+import { assertNotInMaintenance } from '../utils/maintenance';
 import {
   REVIEW_PASS_PCT,
   BookJourneyRecord,
@@ -94,6 +95,7 @@ export const submitReview = functions.https.onCall(
     }
 
     try {
+      await assertNotInMaintenance(uid);
       // Load canonical Learn Review pool for this book to validate exact question count & eligibility
       const poolSnap = await db
         .collection('questions')

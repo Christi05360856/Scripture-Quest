@@ -13,6 +13,7 @@
 import * as functions from 'firebase-functions';
 import { admin, db } from '../firebaseAdmin';
 import { logError } from '../utils/helpers';
+import { assertNotInMaintenance } from '../utils/maintenance';
 
 export type FriendRelationStatus = 'none' | 'friend' | 'incoming' | 'outgoing' | 'blocked';
 
@@ -272,6 +273,7 @@ export const friendAction = functions.https.onCall(
     const targetUserRef = db.collection('users').doc(targetUid);
 
     try {
+      await assertNotInMaintenance(uid);
       const outcome = await db.runTransaction(async (tx) => {
         const [pairSnap, targetSnap] = await Promise.all([
           tx.get(pairRef),

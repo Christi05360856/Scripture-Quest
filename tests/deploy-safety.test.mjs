@@ -21,5 +21,7 @@ test('CI workflow covers build, root tests, functions tests, KJV validation, and
   assert.match(ci, /npm test/);
   assert.match(ci, /npm run build/);
   assert.match(ci, /npm --prefix functions test/);
-  assert.match(ci, /emulators:exec --project system-overhaul --only auth,firestore,functions/);
+  const buildIdx = ci.indexOf('npm --prefix functions run build');
+  const emuIdx = ci.indexOf('emulators:exec --project system-overhaul --only auth,firestore,functions');
+  assert.ok(buildIdx !== -1 && emuIdx !== -1 && buildIdx < emuIdx, 'Functions build must run before emulator startup');
 });

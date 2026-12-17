@@ -10,6 +10,7 @@ import { admin, db } from '../firebaseAdmin';
 import { log, logError } from '../utils/helpers';
 import { BOOK_CHAPTER_COUNTS, isValidBookChapter } from './books';
 import { computeCheckpointDueDates } from './reviewSchedule';
+import { assertNotInMaintenance } from '../utils/maintenance';
 
 const VALID_SIZES = new Set(['sm', 'md', 'lg', 'xl']);
 
@@ -69,6 +70,7 @@ export const saveLearningProgress = functions.https.onCall(
     const payload = data || {};
 
     try {
+      await assertNotInMaintenance(uid);
       const progressRef = db.collection('userProgress').doc(uid);
 
       const merged = await db.runTransaction(async (tx) => {

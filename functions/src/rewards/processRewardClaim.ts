@@ -7,6 +7,7 @@
 
 import * as functions from 'firebase-functions';
 import { admin, db } from '../firebaseAdmin';
+import { assertNotInMaintenance } from '../utils/maintenance';
 import { getCurrentWeekId, log, logError } from '../utils/helpers';
 
 export const ALLOWED_REWARD_TIERS: Record<number, string> = {
@@ -39,6 +40,7 @@ export const processRewardClaim = functions.https.onCall(async (data, context) =
   const claimId = `${uid}_milestone_${threshold}`;
 
   try {
+    await assertNotInMaintenance(uid);
     const statsRef = db.collection('userStats').doc(uid);
     const userRef = db.collection('users').doc(uid);
     const claimRef = db.collection('rewardClaims').doc(claimId);

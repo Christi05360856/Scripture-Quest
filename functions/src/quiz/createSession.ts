@@ -15,6 +15,7 @@ import {
   logError
 } from '../utils/helpers';
 import { resolveTimeZone } from '../utils/timezone';
+import { assertNotInMaintenance } from '../utils/maintenance';
 
 export interface CanonicalQuestionDoc {
   id: string;
@@ -99,6 +100,7 @@ export const createQuizSession = functions.https.onCall(async (_data, context) =
   log('createQuizSession', 'Session request', { uid });
 
   try {
+    await assertNotInMaintenance(uid);
     // Load canonical approved Daily Quiz pool outside the transaction (read-only reference data)
     const poolSnap = await db
       .collection('questions')
