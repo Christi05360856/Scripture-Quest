@@ -48,6 +48,14 @@
         { "fieldPath": "bookCode",       "order": "ASCENDING" },
         { "fieldPath": "difficultyLevel","order": "ASCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "questions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "usage",  "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []
